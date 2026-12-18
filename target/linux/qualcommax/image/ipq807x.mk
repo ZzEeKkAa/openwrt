@@ -546,6 +546,17 @@ define Device/tplink_eap660hd-v1
 endef
 TARGET_DEVICES += tplink_eap660hd-v1
 
+define Device/verizon_cr1000a
+	$(call Device/FitImage)
+	DEVICE_VENDOR := Verizon
+	DEVICE_MODEL := CR1000A
+	DEVICE_DTS_CONFIG := config@hk10
+	SOC := ipq8072
+	# Only the initramfs image, until sysupgrade knows this board
+	IMAGES :=
+endef
+TARGET_DEVICES += verizon_cr1000a
+
 define Device/xiaomi_ax3600
 	$(call Device/FitImage)
 	$(call Device/UbiFit)
