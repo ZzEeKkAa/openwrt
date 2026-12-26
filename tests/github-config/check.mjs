@@ -1,5 +1,6 @@
 // Checks .coderabbit.yaml against its schema, and .github/labeler.yml
 // against sample paths. Run: npm install --ignore-scripts && npm test
+// With --changed, checks that every path on stdin gets a module label.
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { load } from 'js-yaml';
@@ -35,6 +36,14 @@ function labelsFor(file) {
         if (!matchers[kind]) throw new Error(`unsupported rule ${kind}`);
         return matchers[kind](file, [globs].flat());
       })))).map(([name]) => name).sort();
+}
+
+if (process.argv.includes('--changed')) {
+  const files = readFileSync(0, 'utf8').split('\n').filter(Boolean);
+  const missing = files.filter((file) => !labelsFor(file).length);
+  missing.forEach((file) => console.log(`::error::${file} has no module label`));
+  console.log(`${files.length} changed files, ${missing.length} without a label`);
+  process.exit(missing.length ? 1 : 0);
 }
 
 const used = new Set();
