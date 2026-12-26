@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Review settings for this fork only, not for upstream OpenWrt.
+language: en-US
+reviews:
+  profile: chill
+  poem: false
+  # Labels come from .github/labeler.yml
+  suggested_labels: false
+  auto_apply_labels: false
+  auto_review:
+    enabled: true
+    drafts: false
+    # Our PRs are stacked, so review every base branch
+    base_branches:
+      - ".*"
+  path_instructions:
+    - path: "target/linux/qualcommax/**/*.{dts,dtsi}"
+      instructions: |
+        - On CR1000A the memory-mapped qfprom node must end at or before
+          offset 0x250. Reading the rows above it crashes the kernel.
+        - Reserved memory must not overlap other reserved regions.
+        - GPIOs, bus addresses and register addresses must match the
+          comparison table in the PR description.
+    - path: "target/linux/**/patches-*/**"
+      instructions: |
+        - The patch needs a description, an author and a Signed-off-by.
+        - The patch changes one thing.
+        - Do not comment on the style of unchanged context lines.
+    - path: "{target/linux,package/kernel}/**/*.{c,h}"
+      instructions: |
+        Kernel code. Check locking, sleeping in atomic context, error
+        paths, cleanup in reverse order, reference counts, endianness, and
+        access to memory-mapped registers and DMA buffers.
+    - path: "package/kernel/nss-wifi/**"
+      instructions: |
+        These files are imported whole from
+        https://github.com/tsg2k2/openwrt/tree/cr1000a-r10
+        Report real bugs, but do not comment on style.
+    - path: "**/{base-files,files}/**/{*.sh,init.d/*,uci-defaults/*,hotplug.d/**}"
+      instructions: |
+        - Runs under BusyBox ash.
+        - Must not write to eMMC or the U-Boot environment without first
+          checking the board name and the target partition.
+        - Must never reformat the stock "data" partition.
+  pre_merge_checks:
+    custom_checks:
+      - name: Unlisted downgrade
+        mode: warning
+        instructions: |
+          The PR description has a table that compares the change with the
+          Verizon firmware and with a_guy release 10. Fail if the table is
+          missing or empty, if a row marked Downgrade gives no reason, or
+          if the diff removes or weakens a feature that no row mentions.
+          Otherwise pass.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - ".github/llm-review-rules.md"
