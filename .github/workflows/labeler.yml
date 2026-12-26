@@ -4,7 +4,8 @@ name: Label pull requests
 # "pull_request_target" would run with write access for any fork.
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
+    # "edited" also covers a changed base branch, which changes the file list
+    types: [opened, reopened, synchronize, edited]
 
 permissions: {}
 
