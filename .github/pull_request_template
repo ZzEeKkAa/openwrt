@@ -1,8 +1,38 @@
-Thanks for your contribution to OpenWrt!
+Depends on: <!-- PRs that must be merged first, or "nothing" -->
 
-To help keep the codebase consistent and readable,
-and to help people review your contribution,
-we ask you to follow the rules you find in the wiki at this link
-https://openwrt.org/submitting-patches
+## What and why
 
-Please remove this message before posting the pull request.
+<!-- One purpose per PR, under 500 changed lines without tests. -->
+
+## Comparison with Verizon and a_guy
+
+<!--
+One row per difference. Compare behaviour, not code style.
+
+Where to look:
+- Verizon kernel: https://github.com/ZzEeKkAa/linux/tree/cr1000a-verizon
+- Verizon U-Boot: https://github.com/ZzEeKkAa/u-boot/tree/cr1000a-verizon
+- a_guy release 10: https://github.com/tsg2k2/openwrt/tree/cr1000a-r10
+
+Verdict for our side: Same, Upgrade, Downgrade, Mixed or No counterpart.
+A downgrade needs a reason and, if there is one, the PR that fixes it.
+Without a measurement, write "expected, not measured".
+-->
+
+| Compared with | Where I looked | Theirs | Ours | Verdict | Why, and evidence |
+|---|---|---|---|---|---|
+| Verizon | | | | | |
+| a_guy release 10 | | | | | |
+
+## Tests
+
+- [ ] T1, no build:
+- [ ] T2, build and KUnit:
+- [ ] T3, on the router:
+
+## Checklist
+
+- [ ] Each commit changes one module and could go upstream on its own
+- [ ] Work from others keeps its author and `Signed-off-by`
+- [ ] Nothing is switched on before the last PR of its group
+- [ ] No Verizon code is copied
