@@ -10,6 +10,8 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # Reviews are limited per hour. Ask for more with "@coderabbitai review".
+    auto_incremental_review: false
     # Our PRs are stacked, so review every base branch
     base_branches:
       - ".*"
