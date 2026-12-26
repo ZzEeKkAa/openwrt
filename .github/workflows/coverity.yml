@@ -10,6 +10,7 @@ concurrency:
 jobs:
   coverity_build:
     name: Coverity x86/64 build
+    if: github.repository_owner == 'openwrt'
     secrets:
       coverity_api_token: ${{ secrets.COVERITY_API_TOKEN }}
     permissions:

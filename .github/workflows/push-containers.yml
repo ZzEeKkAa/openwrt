@@ -21,6 +21,7 @@ concurrency:
 jobs:
   build-push-containers:
     name: Build and Push all prebuilt containers
+    if: github.repository_owner == 'openwrt'
     permissions:
       contents: read
       packages: write
