@@ -259,3 +259,137 @@
 - changed-files:
   - any-glob-to-any-file:
     - ".github/**"
+# CR1000A modules, one label per module that a PR changes
+"module/board-cr1000a":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/**/ipq8072-cr1000a*"
+    - "target/linux/qualcommax/image/ipq807x.mk"
+    - "target/linux/qualcommax/ipq807x/base-files/**"
+    - "target/linux/generic/**/*-leds-*"
+    - "package/boot/uboot-tools/uboot-envtools/files/qualcommax_ipq807x"
+    - "**/leds-fan5646/**"
+"module/soc-dts":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/**/ipq8074*.dtsi"
+"module/kernel-config":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/generic/config-*"
+    - "target/linux/qualcommax/config-*"
+    - "target/linux/qualcommax/ipq807x/config-default"
+    - "config/Config-kernel.in"
+"module/qfprom":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*qfprom*"
+"module/qca-edma":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/**/qca_edma*"
+"module/qca-ppe":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/**/qca_ppe*"
+    - "**/qca-ppe-qos/**"
+"module/phy-aquantia":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*phy-aquantia*"
+"module/phy-realtek":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*phy-realtek*"
+"module/phy-core":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/patches-*/*-net-phylink-*"
+    - "target/linux/qualcommax/patches-*/*-net-selftests-*"
+    - "target/linux/qualcommax/patches-*/*-net-ethernet-phy-*"
+  - all-globs-to-any-file:
+    - "target/linux/qualcommax/patches-*/*-net-phy-*"
+    - "!**/*phy-aquantia*"
+    - "!**/*phy-realtek*"
+"module/rtl-otto":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/realtek/**/rtl_otto/**"
+    - "target/linux/realtek/**/*rtl-otto*"
+"module/rtl930x-spi":
+- changed-files:
+  - any-glob-to-any-file:
+    - "**/kmod-rtl930x-spi/**"
+"module/dsa-tag":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/net/dsa/tag_*"
+    - "target/linux/**/*-net-dsa-*tag*"
+"module/mxl371x":
+- changed-files:
+  - any-glob-to-any-file:
+    - "**/*mxl371x*"
+    - "**/*mxl371x*/**"
+"module/kexec":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*kexec*"
+    - "target/linux/**/*smp2p*"
+"module/netfilter":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*-netfilter-*"
+    - "target/linux/qualcommax/patches-*/*-net-bridge-*"
+"module/power-reset":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*power-reset*"
+"module/iio-adc":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/**/*iio-adc*"
+"module/nvmem":
+- changed-files:
+  - all-globs-to-any-file:
+    - "target/linux/**/*-nvmem-*"
+    - "!**/*qfprom*"
+"module/ath11k":
+- changed-files:
+  - any-glob-to-any-file:
+    - "package/kernel/mac80211/patches/ath11k/**"
+    - "target/linux/**/ath11k*.h"
+"module/wifi-firmware":
+- changed-files:
+  - any-glob-to-any-file:
+    - "package/firmware/ipq-wifi/**"
+    - "package/firmware/ath11k-firmware*/**"
+"module/nss-rproc":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/**/*nss-rproc*"
+    - "target/linux/qualcommax/**/*nss_rproc*"
+    - "target/linux/qualcommax/**/nss_region.h"
+    - "target/linux/qualcommax/patches-*/*NSS-core-driver*"
+"module/nss-wifi":
+- changed-files:
+  - any-glob-to-any-file:
+    - "**/nss-wifi/**"
+    - "**/nss-wifi-firmware/**"
+    - "target/linux/qualcommax/**/*nss-wifi*"
+    - "target/linux/qualcommax/**/nss_abi*.h"
+    - "target/linux/qualcommax/**/nss_wifi*.h"
+"module/nss-qcom":
+- changed-files:
+  - any-glob-to-any-file:
+    - "**/nss-wifi-drv/**"
+    - "**/nss-firmware/**"
+"module/ubi32-toolchain":
+- changed-files:
+  - any-glob-to-any-file:
+    - "**/ubi32-*/**"
+"module/tests-ci":
+- changed-files:
+  - any-glob-to-any-file:
+    - ".github/**"
+    - ".coderabbit.yaml"
+    - "tests/**"
