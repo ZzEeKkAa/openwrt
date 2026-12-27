@@ -1,3 +1,53 @@
+# OpenWrt for the Verizon CR1000A
+
+This is a fork of [OpenWrt](https://github.com/openwrt/openwrt) that adds support
+for the Verizon CR1000A router.
+
+**The goal is a community build for the CR1000A:** images built in the open by
+GitHub Actions on public runners, so that everyone can see how they were made.
+
+> [!WARNING]
+> Work in progress. There is no image to install yet.
+
+## How we work
+
+* **a_guy's work is the main reference.** Their
+  [release 10](https://github.com/tsg2k2/openwrt/tree/cr1000a-r10) already runs on
+  this router, and most of the support comes from there. Authors keep the credit
+  for their work.
+* **Clean, small steps.** We start from current OpenWrt and add one feature per
+  pull request, with tests, instead of one large change. This makes it easier to
+  review, and to send changes to OpenWrt later.
+* **Checked against Verizon's sources.** Every change is compared with the
+  [kernel](https://github.com/ZzEeKkAa/linux/tree/cr1000a-verizon) and
+  [U-Boot](https://github.com/ZzEeKkAa/u-boot/tree/cr1000a-verizon) sources that
+  Verizon published, and with a_guy's release. The pull request says what is
+  better, worse or the same. Verizon's code is only a reference and is not copied.
+
+## Roadmap
+
+1. An image that boots, with all Ethernet ports and MoCA
+2. Wi-Fi, then hardware offload (NSS) with open firmware
+3. A second image with Qualcomm's own NSS firmware, for comparison
+
+## Contributing
+
+Everyone is welcome: code, reviews, documentation, and tests on a real router.
+
+* Open pull requests against the `cr1000a` branch. The template asks for the
+  comparison and the tests.
+* Keep a pull request to one topic, ideally under 500 lines.
+* Sign off your commits, and follow OpenWrt's
+  [rules for submitting patches](https://openwrt.org/submitting-patches).
+* Run `tests/run.sh` before you push. The same checks run on every pull request.
+
+This is a community project. It is not affiliated with Verizon or endorsed by
+the OpenWrt project.
+
+---
+
+The original OpenWrt README follows.
+
 ![OpenWrt logo](include/logo.png)
 
 OpenWrt Project is a Linux operating system targeting embedded devices. Instead
