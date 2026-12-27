@@ -1686,10 +1686,18 @@ static void qca_ppe_xgmac_config(struct qca_ppe_priv *priv, int port)
 	regmap_set_bits(priv->regmap, PPE_XGMAC_TX_CONF(xgmac),
 			PPE_XGMAC_JABBER_DISABLE);
 
+	/* GMPSLCE makes the MAC drop anything longer than GPSL as a giant, and
+	 * GPSL resets to 0: left there, every frame past 1518 bytes counts as
+	 * rx_too_long and no MTU above 1500 can work. Accept the largest frame
+	 * the PPE takes, as the GMACs do; the per-port MRU enforces the MTU.
+	 */
 	regmap_update_bits(priv->regmap, PPE_XGMAC_RX_CONF(xgmac),
 			   PPE_XGMAC_GMII_MPLS_LAYER_CK |
-			   PPE_XGMAC_WATCHDOG_DISABLE,
-			   PPE_XGMAC_GMII_MPLS_LAYER_CK);
+			   PPE_XGMAC_WATCHDOG_DISABLE |
+			   PPE_XGMAC_GIANT_SIZE,
+			   PPE_XGMAC_GMII_MPLS_LAYER_CK |
+			   FIELD_PREP(PPE_XGMAC_GIANT_SIZE,
+				      PPE_MAX_FRAME_SIZE));
 
 	regmap_update_bits(priv->regmap, PPE_XGMAC_PACKET_FILTER(xgmac),
 			   PPE_XGMAC_PROMISCUOUS |
