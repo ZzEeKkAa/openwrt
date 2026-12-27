@@ -76,6 +76,11 @@ ipq807x_setup_interfaces()
 	tplink,eap660hd-v1)
 		ucidef_set_interface_lan "lan" "dhcp"
 		;;
+	verizon,cr1000a)
+		# The WAN jack is the LAN until the LAN switch is supported.
+		# It serves DHCP: do not connect it to another network.
+		ucidef_set_interface_lan "wan"
+		;;
 	zyxel,nbg7815)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 10g" "wan"
 		;;
@@ -116,6 +121,10 @@ ipq807x_setup_macs()
 	tplink,eap620hd-v1|\
 	tplink,eap660hd-v1)
 		label_mac=$(get_mac_binary /tmp/factory_data/default-mac 0)
+		lan_mac=$label_mac
+		;;
+	verizon,cr1000a)
+		label_mac=$(mmc_get_mac_ascii "0:APPSBLENV" baseMAC)
 		lan_mac=$label_mac
 		;;
 	zyxel,nwa110ax|\
