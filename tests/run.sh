@@ -17,6 +17,9 @@ python3 tests/ci/test_select_targets.py
 echo "== Device tree tools"
 python3 tests/dts/test_dts.py
 
+echo "== Image check"
+python3 tests/image/test_unpack_image.py
+
 echo "== Device trees"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

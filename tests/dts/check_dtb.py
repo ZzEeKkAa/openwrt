@@ -27,7 +27,6 @@ memory regions do not overlap. EXPECTED.toml may contain:
 """
 import struct
 import sys
-import tomllib
 from pathlib import Path
 
 
@@ -156,6 +155,7 @@ def check(nodes, expected):
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    import tomllib  # Python 3.11, not needed by scripts that only use parse()
     nodes = parse(Path(sys.argv[1]).read_bytes())
     errors = check(nodes, tomllib.loads(Path(sys.argv[2]).read_text()))
     for error in errors:
