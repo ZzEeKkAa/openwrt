@@ -11,6 +11,9 @@ echo "== CodeRabbit and label configuration"
 echo "== Pull request description check"
 python3 tests/pr/test_check_description.py
 
+echo "== Build target selection"
+python3 tests/ci/test_select_targets.py
+
 echo "== Device tree tools"
 python3 tests/dts/test_dts.py
 
