@@ -33,6 +33,9 @@ jobs:
     timeout-minutes: 180
     # OpenWrt's prebuilt tools and toolchain, also used by the kernel build
     container: ghcr.io/openwrt/toolchain:qualcommax-ipq807x-latest
+    env:
+      CCACHE_DIR: /__w/openwrt/openwrt/.ccache
+      CCACHE_CONFIGPATH2: /__w/openwrt/openwrt/staging_dir/host/etc/ccache.conf
     defaults:
       run:
         # OpenWrt does not build as root
@@ -44,6 +47,13 @@ jobs:
           # shown by the image can be found again
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      # Pull requests read the cache that the last build of cr1000a saved
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: cr1000a-image-${{ github.run_id }}
+          restore-keys: cr1000a-image-
 
       - name: Fix permissions
         shell: bash
@@ -60,6 +70,7 @@ jobs:
           cat > .config <<'CONFIG'
           CONFIG_DEVEL=y
           CONFIG_AUTOREMOVE=y
+          CONFIG_CCACHE=y
           CONFIG_TARGET_qualcommax=y
           CONFIG_TARGET_qualcommax_ipq807x=y
           CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y
@@ -70,11 +81,33 @@ jobs:
           grep -x CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y .config
           ./scripts/diffconfig.sh
 
+      - name: Set up the compiler cache
+        run: |
+          # The version contains a hash of everything the compiler was built
+          # from. ccache cannot recognize the wrapped compiler by itself.
+          compilers=$(for gcc in /external-toolchain/openwrt-toolchain-*/toolchain-*/bin/*-musl-gcc gcc; do
+            $gcc --version | head -n 1
+          done | sha256sum | cut -d' ' -f1)
+          cat > staging_dir/host/etc/ccache.conf <<CONFIG
+          compiler_type = gcc
+          compiler_check = string:$compilers
+          depend_mode = true
+          sloppiness = file_macro,locale,time_macros,include_file_ctime,include_file_mtime
+          max_size = 2G
+          CONFIG
+          staging_dir/host/bin/ccache --zero-stats
+
       - name: Download the sources
         run: make download -j8 BUILD_LOG=1
 
       - name: Build
-        run: make -j"$(nproc)" BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+        run: |
+          start=$(date +%s)
+          make -j"$(nproc)" BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+          staging_dir/host/bin/ccache --show-stats
+          # Keep only what this build used
+          staging_dir/host/bin/ccache --evict-older-than "$(($(date +%s) - start))s"
+          du -sh .ccache
 
       - name: Check and unpack the image
         run: |
@@ -92,6 +125,13 @@ jobs:
           name: cr1000a-${{ github.event.pull_request.head.sha || github.sha }}
           path: image/
           if-no-files-found: error
+
+      - name: Save the compiler cache
+        if: github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: cr1000a-image-${{ github.run_id }}
 
       - name: Upload the logs
         if: failure()
