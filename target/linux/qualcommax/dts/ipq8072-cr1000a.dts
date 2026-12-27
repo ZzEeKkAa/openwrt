@@ -3,5 +3,77 @@
 /dts-v1/;
 
 #include "ipq8072-cr1000a-common.dtsi"
-/* The clock controller in ipq8074.dtsi refers to these nodes */
 #include "ipq8074-ess.dtsi"
+
+&tlmm {
+	mdio_pins: mdio-state {
+		mdc-pins {
+			pins = "gpio68";
+			function = "mdc";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+
+		mdio-pins {
+			pins = "gpio69";
+			function = "mdio";
+			drive-strength = <8>;
+			bias-pull-up;
+		};
+	};
+};
+
+&mdio {
+	status = "okay";
+
+	pinctrl-0 = <&mdio_pins>;
+	pinctrl-names = "default";
+	reset-gpios = <&tlmm 37 GPIO_ACTIVE_LOW>;
+	/* An AQR113C can return invalid data right after its reset */
+	reset-delay-us = <100000>;
+	reset-post-delay-us = <250000>;
+
+	aqr113c: ethernet-phy@8 {
+		compatible = "ethernet-phy-ieee802.3-c45";
+		reg = <8>;
+	};
+};
+
+&edma {
+	status = "okay";
+};
+
+&uniphy2 {
+	status = "okay";
+};
+
+&switch {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* CPU port, internal link to the EDMA */
+		port@0 {
+			reg = <0>;
+			ethernet = <&edma>;
+			phy-mode = "internal";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+			};
+		};
+
+		/* The 10G "WAN" jack */
+		wan: port@6 {
+			reg = <6>;
+			label = "wan";
+			phy-handle = <&aqr113c>;
+			phy-mode = "usxgmii";
+			managed = "in-band-status";
+			pcs-handle = <&uniphy2 0>;
+		};
+	};
+};
