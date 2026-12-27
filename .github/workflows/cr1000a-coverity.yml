@@ -1,0 +1,153 @@
+name: CR1000A Coverity scan
+
+# Scans the kernel drivers the CR1000A uses, not the whole kernel. Results:
+# https://scan.coverity.com/projects/zzeekkaa-openwrt
+# Coverity limits the number of uploads, so this does not run on every change.
+on:
+  schedule:
+    - cron: '30 3 * * 6'
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/cr1000a-coverity.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan CR1000A drivers
+    # Forks of this repository do not have the token
+    if: >-
+      github.repository == 'ZzEeKkAa/openwrt' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: ghcr.io/openwrt/tools:latest
+    env:
+      PROJECT: ZzEeKkAa-openwrt
+      # Kernel directories to scan, each ending with a slash
+      DRIVERS: drivers/net/ethernet/qualcomm/
+    defaults:
+      run:
+        # OpenWrt does not build as root
+        shell: su buildbot -c "bash -eo pipefail {0}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: openwrt/keyring
+          ref: fbae29d730f81c892f52e0ff00fe867444aeeae6
+          path: keyring
+          persist-credentials: false
+
+      - name: Fix permissions
+        shell: bash
+        run: chown -R buildbot:buildbot .
+
+      - name: Download the toolchain
+        env:
+          URL: https://downloads.cdn.openwrt.org/snapshots/targets/qualcommax/ipq807x
+        run: |
+          gpg --import keyring/gpg/0x1D53D1877742E911.asc
+          mkdir toolchain-bin
+          cd toolchain-bin
+          curl -sSf --retry 3 -O "$URL/sha256sums" -O "$URL/sha256sums.asc"
+          gpg --verify sha256sums.asc sha256sums
+          file=$(grep -o 'openwrt-toolchain-.*\.tar\.zst$' sha256sums)
+          curl -sSf --retry 3 -O "$URL/$file"
+          sha256sum --check --ignore-missing sha256sums
+          tar xf "$file" --strip-components=1
+          rm "$file"
+
+      - name: Set up the prebuilt tools and toolchain
+        run: |
+          mkdir -p staging_dir build_dir
+          ln -s /prebuilt_tools/staging_dir/host staging_dir/host
+          ln -s /prebuilt_tools/build_dir/host build_dir/host
+          ./scripts/ext-tools.sh --refresh
+          # The prebuilt tools were built with AUTOREMOVE. Without it they all
+          # count as missing and are compiled again.
+          printf 'CONFIG_DEVEL=y\nCONFIG_AUTOREMOVE=y\n' > .config
+          ./scripts/ext-toolchain.sh --toolchain toolchain-bin/toolchain-* \
+            --overwrite-config --config qualcommax/ipq807x
+          make tools/install toolchain/install -j"$(nproc)" BUILD_LOG=1
+
+      - name: Prepare the kernel
+        run: |
+          # "dtb" configures the kernel without compiling it
+          make target/linux/dtb -j"$(nproc)" BUILD_LOG=1
+          cat > kernel-make.sh <<'SCRIPT'
+          #!/bin/sh
+          export STAGING_DIR="$PWD/staging_dir"
+          export PATH="$(echo "$PWD"/toolchain-bin/toolchain-*/bin):$PWD/staging_dir/host/bin:$PATH"
+          exec make -C build_dir/target-*/linux-qualcommax_ipq807x/linux-[0-9]*/ \
+            ARCH=arm64 CROSS_COMPILE=aarch64-openwrt-linux-musl- \
+            HOSTCFLAGS="-I$STAGING_DIR/host/include" \
+            KBUILD_HOSTLDFLAGS="-L$STAGING_DIR/host/lib" "$@"
+          SCRIPT
+          chmod +x kernel-make.sh
+          # Coverity does not know __typeof_unqual__ and drops every function
+          # that uses it. Give it the fallback the kernel has for sparse.
+          header=$(echo build_dir/target-*/linux-qualcommax_ipq807x/linux-[0-9]*/include/linux/compiler.h)
+          sed -i '/^#if CC_HAS_TYPEOF_UNQUAL/s/$/ \&\& !defined(__COVERITY__)/' "$header"
+          grep -q '^#if CC_HAS_TYPEOF_UNQUAL.*__COVERITY__' "$header"
+          toolchain-bin/toolchain-*/bin/aarch64-openwrt-linux-musl-gcc --version
+          ./kernel-make.sh -j"$(nproc)" prepare
+
+      - name: Download Coverity
+        env:
+          TOKEN: ${{ secrets.COVERITY_API_TOKEN }}
+        run: |
+          get() {
+            curl -sSf --retry 3 --form-string "token=$TOKEN" \
+              --form-string "project=$PROJECT" "$@" https://scan.coverity.com/download/linux64
+          }
+          get -o coverity.tar.gz
+          echo "$(get -F md5=1)  coverity.tar.gz" | md5sum -c
+          mkdir coverity
+          tar xzf coverity.tar.gz --strip-components=1 -C coverity
+          rm coverity.tar.gz
+
+      - name: Compile the drivers with Coverity
+        run: |
+          export PATH="$PWD/coverity/bin:$PATH"
+          cov-configure --template --comptype gcc --compiler aarch64-openwrt-linux-musl-gcc
+          # Only what is compiled here is scanned
+          for dir in $DRIVERS; do
+            find build_dir/target-*/linux-qualcommax_ipq807x/linux-[0-9]*/"$dir" -name '*.o' -delete
+          done
+          cov-build --dir cov-int ./kernel-make.sh -j"$(nproc)" $DRIVERS
+          grep -E 'Emitted [1-9][0-9]* .*compilation units' cov-int/build-log.txt
+          echo "Parse errors, by type:"
+          grep -oE '(error|warning) #[0-9]+.*' cov-int/build-log.txt | sort | uniq -c | sort -rn | head -n 20 || true
+          if grep -A2 -E '^"drivers/.*warning #1563' cov-int/build-log.txt; then
+            echo "::error::Coverity could not parse the driver functions above"
+            exit 1
+          fi
+          tar czf cov-int.tar.gz cov-int
+
+      - name: Upload to Coverity
+        env:
+          TOKEN: ${{ secrets.COVERITY_API_TOKEN }}
+          EMAIL: ${{ secrets.COVERITY_EMAIL }}
+          REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          code=$(curl -sS -o response.txt -w '%{http_code}' --form-string "token=$TOKEN" \
+            --form-string "email=$EMAIL" --form file=@cov-int.tar.gz \
+            --form-string "version=$GITHUB_SHA" --form-string "description=$REF" \
+            "https://scan.coverity.com/builds?project=$PROJECT")
+          echo "HTTP $code"
+          cat response.txt
+          [[ $code == 2* ]]
+
+      - name: Show the logs
+        if: failure()
+        run: tail -n 60 cov-int/build-log.txt $(find logs -name '*.txt' -size +0 2>/dev/null) || true
