@@ -1,0 +1,101 @@
+name: CR1000A image
+
+# Builds the image that runs from RAM. To get it, open a run of this workflow
+# and download "cr1000a-..." under "Artifacts". This needs a GitHub account.
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/cr1000a-image.yml
+      - tests/image/**
+      - tests/dts/check_dtb.py
+      - config/**
+      - include/**
+      - package/**
+      - scripts/**
+      - target/linux/generic/**
+      - target/linux/qualcommax/**
+  push:
+    branches: [cr1000a]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: Build the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    # OpenWrt's prebuilt tools and toolchain, also used by the kernel build
+    container: ghcr.io/openwrt/toolchain:qualcommax-ipq807x-latest
+    defaults:
+      run:
+        # OpenWrt does not build as root
+        shell: su buildbot -c "bash -eo pipefail {0}"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit itself, not GitHub's merge of it, so that the version
+          # shown by the image can be found again
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Fix permissions
+        shell: bash
+        run: chown -R buildbot:buildbot .
+
+      - name: Configure
+        run: |
+          mkdir -p staging_dir build_dir
+          ln -s /prebuilt_tools/staging_dir/host staging_dir/host
+          ln -s /prebuilt_tools/build_dir/host build_dir/host
+          ./scripts/ext-tools.sh --refresh
+          # The prebuilt tools were built with AUTOREMOVE. Without it they all
+          # count as missing and are compiled again.
+          cat > .config <<'CONFIG'
+          CONFIG_DEVEL=y
+          CONFIG_AUTOREMOVE=y
+          CONFIG_TARGET_qualcommax=y
+          CONFIG_TARGET_qualcommax_ipq807x=y
+          CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y
+          CONFIG_TARGET_ROOTFS_INITRAMFS=y
+          CONFIG
+          ./scripts/ext-toolchain.sh --toolchain /external-toolchain/openwrt-toolchain-*/toolchain-* \
+            --overwrite-config --config qualcommax/ipq807x
+          grep -x CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y .config
+          ./scripts/diffconfig.sh
+
+      - name: Download the sources
+        run: make download -j8 BUILD_LOG=1
+
+      - name: Build
+        run: make -j"$(nproc)" BUILD_LOG=1 || ret=$? .github/workflows/scripts/show_build_failures.sh
+
+      - name: Check and unpack the image
+        run: |
+          mkdir image
+          cp bin/targets/qualcommax/ipq807x/*-verizon_cr1000a-initramfs-uImage.itb image/cr1000a-initramfs.itb
+          cp bin/targets/qualcommax/ipq807x/{config,version}.buildinfo image/
+          cp bin/targets/qualcommax/ipq807x/*.manifest image/ || true
+          python3 tests/image/unpack_image.py image/cr1000a-initramfs.itb image/kexec
+          cmp image/kexec/cr1000a.dtb build_dir/target-*/linux-qualcommax_ipq807x/image-ipq8072-cr1000a.dtb
+          (cd image && find . -type f ! -name sha256sums -exec sha256sum {} + > sha256sums)
+          cat image/version.buildinfo image/sha256sums
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cr1000a-${{ github.event.pull_request.head.sha || github.sha }}
+          path: image/
+          if-no-files-found: error
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cr1000a-logs
+          path: logs/
