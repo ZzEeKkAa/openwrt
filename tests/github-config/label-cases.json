@@ -31,6 +31,7 @@
   "target/linux/qualcommax/files/include/linux/soc/qcom/nss_abi_core.h": ["module/nss-wifi"],
   "package/kernel/nss-wifi-drv/Makefile": ["module/nss-qcom"],
   "package/devel/ubi32-gcc/Makefile": ["module/ubi32-toolchain"],
+  "README.md": ["module/docs"],
   ".coderabbit.yaml": ["module/tests-ci"],
   "tests/github-config/check.mjs": ["module/tests-ci"],
   "package/network/services/dnsmasq/Makefile": [],

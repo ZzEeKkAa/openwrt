@@ -387,6 +387,10 @@
 - changed-files:
   - any-glob-to-any-file:
     - "**/ubi32-*/**"
+"module/docs":
+- changed-files:
+  - any-glob-to-any-file:
+    - "README.md"
 "module/tests-ci":
 - changed-files:
   - any-glob-to-any-file:
