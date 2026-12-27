@@ -1,0 +1,65 @@
+name: Build command
+
+# Comment on a pull request to build more than the CR1000A's subtarget:
+#   /build                     qualcommax/ipq807x
+#   /build realtek             all subtargets of a target
+#   /build realtek/rtl930x     one subtarget, several can be listed
+#   /build all                 one subtarget of every target
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  build:
+    name: Start a build
+    # Anyone can comment on a public repository, so check who it is
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/build') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # starts the build
+      pull-requests: write # answers the comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.issue.number }}
+      COMMENT: ${{ github.event.comment.body }}
+      AUTHOR: ${{ github.event.comment.user.login }}
+    steps:
+      - run: |
+          answer() { gh pr comment "$PR" --body "$1"; }
+
+          [[ $COMMENT =~ ^/build([[:space:]]|$) ]] || exit 0
+          # A collaborator can have read access only
+          access=$(gh api "repos/$GH_REPO/collaborators/$AUTHOR/permission" --jq .permission)
+          if [[ $access != admin && $access != write ]]; then
+            answer 'Only people with write access can start a build.'
+            exit 1
+          fi
+
+          read -r _ targets <<< "$COMMENT"
+          targets=${targets%$'\r'}
+          targets=${targets:-qualcommax/ipq807x}
+          if ! [[ $targets =~ ^[a-z0-9_/\ -]+$ ]]; then
+            answer 'Usage: `/build`, `/build realtek`, `/build realtek/rtl930x` or `/build all`'
+            exit 1
+          fi
+
+          pr=$(gh pr view "$PR" --json headRefName,isCrossRepository,state)
+          if [ "$(jq -r '"\(.state) \(.isCrossRepository)"' <<< "$pr")" != "OPEN false" ]; then
+            answer 'Only open pull requests from a branch of this repository can be built.'
+            exit 1
+          fi
+
+          branch=$(jq -r .headRefName <<< "$pr")
+          if ! run=$(gh workflow run cr1000a-build.yml --ref "$branch" -f targets="$targets"); then
+            answer "The build did not start. If the branch is older than this command, rebase it onto \`cr1000a\`. [Log]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+            exit 1
+          fi
+          # Older versions of gh do not print the address of the run
+          run=$(grep -o 'https://[^ ]*/runs/[0-9]*' <<< "$run" || true)
+          answer "Building \`$targets\`: ${run:-$GITHUB_SERVER_URL/$GH_REPO/actions/workflows/cr1000a-build.yml}"
