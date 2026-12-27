@@ -11,9 +11,21 @@ value = [
   { node = "&button_reset", property = "gpios", value = ["&tlmm", 44, 1] },
   { node = "&button_reset", property = "linux,code", value = [0x198] },
 
+  # The 10G WAN jack: port 6, UNIPHY2 and the AQR113C at address 8
+  { node = "&mdio", property = "status", value = "okay" },
+  { node = "&mdio", property = "reset-gpios", value = ["&tlmm", 37, 1] },
+  { node = "&aqr113c", property = "reg", value = [8] },
+  { node = "&edma", property = "status", value = "okay" },
+  { node = "&uniphy2", property = "status", value = "okay" },
+  { node = "&switch", property = "status", value = "okay" },
+  { node = "&wan", property = "reg", value = [6] },
+  { node = "&wan", property = "phy-handle", value = ["&aqr113c"] },
+  { node = "&wan", property = "pcs-handle", value = ["&uniphy2", 0] },
+  { node = "&wan", property = "phy-mode", value = "usxgmii" },
+  { node = "&wan", property = "managed", value = "in-band-status" },
+
   # Off until their pull requests
-  { node = "&switch", property = "status", value = "disabled" },
-  { node = "&edma", property = "status", value = "disabled" },
+  { node = "&uniphy1", property = "status", value = "disabled" },
   { node = "&wifi", property = "status", value = "disabled" },
 ]
 
