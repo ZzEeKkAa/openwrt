@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Yevhenii Havrylko <egavrilko@gmail.com>
+Date: Sun, 27 Dec 2026 19:13:49 -0500
+Subject: [PATCH] nvmem: qfprom: keep out the protected fuses of IPQ8074
+
+Reading the nvmem file of the fuses crashes a Verizon CR1000A, which has
+secure boot enabled:
+
+  Internal error: synchronous external abort: 0000000096000210 [#1]  SMP
+  pc : qfprom_reg_read+0x3c/0x70
+
+The registers show that the first word already fails. The CPR driver reads
+its calibration values from the same region without a problem.
+
+Mark everything except the words that have a user in the device tree as
+keepout. Reads there return 0 and do not touch the hardware.
+
+Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
+---
+ drivers/nvmem/qfprom.c | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+--- a/drivers/nvmem/qfprom.c
++++ b/drivers/nvmem/qfprom.c
+@@ -105,6 +105,23 @@ struct qfprom_soc_compatible_data {
+ 	unsigned int nkeepout;
+ };
+ 
++/*
++ * The first word cannot be read from Linux on a unit with secure boot: the
++ * access ends in an external abort. Which other words are protected is not
++ * documented, so keep only the ones that hold the speed bin (0x124) and the
++ * CPR calibration (0x238 to 0x24b) readable.
++ */
++static const struct nvmem_keepout ipq8074_qfprom_keepout[] = {
++	{.start = 0x0, .end = 0x124},
++	{.start = 0x128, .end = 0x238},
++	{.start = 0x24c, .end = 0x2000}
++};
++
++static const struct qfprom_soc_compatible_data ipq8074_qfprom = {
++	.keepout = ipq8074_qfprom_keepout,
++	.nkeepout = ARRAY_SIZE(ipq8074_qfprom_keepout)
++};
++
+ static const struct nvmem_keepout sc7180_qfprom_keepout[] = {
+ 	{.start = 0x128, .end = 0x148},
+ 	{.start = 0x220, .end = 0x228}
+@@ -459,6 +476,7 @@ static int qfprom_probe(struct platform_
+ 
+ static const struct of_device_id qfprom_of_match[] = {
+ 	{ .compatible = "qcom,qfprom",},
++	{ .compatible = "qcom,ipq8074-qfprom", .data = &ipq8074_qfprom},
+ 	{ .compatible = "qcom,sc7180-qfprom", .data = &sc7180_qfprom},
+ 	{ .compatible = "qcom,sc7280-qfprom", .data = &sc7280_qfprom},
+ 	{/* sentinel */},
