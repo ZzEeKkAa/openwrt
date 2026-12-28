@@ -24,6 +24,20 @@ value = [
   { node = "&wan", property = "phy-mode", value = "usxgmii" },
   { node = "&wan", property = "managed", value = "in-band-status" },
 
+  # The front LED: LP5562 at I2C address 0x30 for red, green and blue. The pin of
+  # the white part is from drivers/leds/leds-fan5646.c.
+  { node = "&blsp1_i2c3", property = "reg", value = [0x78b7000, 0x600] },
+  { node = "&blsp1_i2c3", property = "status", value = "okay" },
+  { node = "&blsp1_i2c3", property = "pinctrl-0", value = ["&i2c_led_pins"] },
+  { node = "&i2c_led_pins", property = "pins", value = "gpio46\u0000gpio47" },
+  { node = "&i2c_led_pins", property = "function", value = "blsp2_i2c" },
+  { node = "/soc@0/i2c@78b7000/led-controller@30", property = "compatible", value = "ti,lp5562" },
+  { node = "/soc@0/i2c@78b7000/led-controller@30", property = "reg", value = [0x30] },
+  { node = "&led_status_red", property = "reg", value = [0] },
+  { node = "&led_status_green", property = "reg", value = [1] },
+  { node = "&led_status_blue", property = "reg", value = [2] },
+  { node = "&led_status_white", property = "gpios", value = ["&tlmm", 29, 0] },
+
   # Off until their pull requests
   { node = "&uniphy1", property = "status", value = "disabled" },
   { node = "&wifi", property = "status", value = "disabled" },
