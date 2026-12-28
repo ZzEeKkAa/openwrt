@@ -24,13 +24,22 @@ value = [
   { node = "&wan", property = "phy-mode", value = "usxgmii" },
   { node = "&wan", property = "managed", value = "in-band-status" },
 
+  # The fuses twice: read directly, and through the secure world
+  { node = "&qfprom", property = "compatible", value = "qcom,ipq8074-qfprom\u0000qcom,qfprom" },
+  { node = "&qfprom", property = "reg", value = [0xa4000, 0x2000] },
+  { node = "&sec_qfprom", property = "compatible", value = "qcom,ipq8074-sec-qfprom\u0000qcom,sec-qfprom" },
+  { node = "&sec_qfprom", property = "reg", value = [0xa4000, 0x2000] },
+
   # Off until their pull requests
   { node = "&uniphy1", property = "status", value = "disabled" },
   { node = "&wifi", property = "status", value = "disabled" },
 ]
 
-# The CPU and NPU voltage calibration
-count = [{ node = "&qfprom", children = 19 }]
+# The CPU and NPU voltage calibration, only on the direct driver
+count = [
+  { node = "&qfprom", children = 19 },
+  { node = "&sec_qfprom", children = 0 },
+]
 
 # The only fuses that the driver reads. Others read as 0, so a cell there would
 # get a wrong value. Same list as in the kernel patch "nvmem: qfprom: keep out
