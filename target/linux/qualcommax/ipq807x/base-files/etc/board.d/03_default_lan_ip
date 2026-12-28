@@ -1,0 +1,30 @@
+# The kernel argument default_lan_ip=192.168.3.1/24 replaces 192.168.1.1 as
+# the first address of the LAN. An existing network configuration is kept.
+
+. /lib/functions.sh
+. /lib/functions/uci-defaults.sh
+. /lib/functions/ipv4.sh
+
+default_lan_ip()
+{
+	local arg="$(cmdline_get_var default_lan_ip)"
+	local ip="${arg%/*}" prefix="${arg#*/}" number mask
+
+	[ -n "$arg" ] || return 0
+
+	if [ "$ip/$prefix" != "$arg" ] || ! str2ip number "$ip" ||
+	   ! prefix2netmask mask "$prefix" ||
+	   [ "$prefix" -lt 8 ] || [ "$prefix" -gt 30 ]; then
+		echo "default_lan_ip: ignored, not like 192.168.3.1/24: $arg" > /dev/kmsg
+		return 0
+	fi
+	ip2str mask "$mask"
+
+	board_config_update
+	ucidef_set_interface "lan" ipaddr "$ip" netmask "$mask"
+	board_config_flush
+}
+
+default_lan_ip
+
+exit 0
