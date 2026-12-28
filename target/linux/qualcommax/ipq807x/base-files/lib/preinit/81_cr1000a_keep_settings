@@ -19,8 +19,10 @@ cr1000a_keep_settings() {
 	fi
 
 	# These belong to the image, which may be newer than the settings: its
-	# first-boot scripts, hardware description and list of packages
+	# first-boot scripts, hardware description, access to the U-Boot
+	# environment and list of packages
 	rm -rf $dir/etc/uci-defaults $dir/etc/board.json $dir/etc/board-base.json \
+		$dir/etc/config/ubootenv $dir/etc/fw_env.config \
 		$dir/etc/apk/world $dir/work
 	mkdir -p $dir/etc $dir/work
 	mount -t overlay -o "lowerdir=/etc,upperdir=$dir/etc,workdir=$dir/work" settings /etc ||
