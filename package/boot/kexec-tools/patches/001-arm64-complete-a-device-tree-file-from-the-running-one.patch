@@ -1,0 +1,219 @@
+From: Yevhenii Havrylko <egavrilko@gmail.com>
+Subject: [PATCH] arm64: complete a device tree file from the running one
+
+Boot firmware often adds the memory to the device tree before it starts
+Linux. The U-Boot of Qualcomm IPQ boards also adds the SoC version, which
+their drivers read. A file given with --dtb has been through neither, so
+the new kernel finds no memory and hangs without a message.
+
+Take what the file does not have from the running device tree. Values in
+the file are kept, so nothing changes for a file that is complete.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
+---
+--- a/kexec/arch/arm64/Makefile
++++ b/kexec/arch/arm64/Makefile
+@@ -12,6 +12,7 @@
+ 
+ arm64_KEXEC_SRCS += \
+ 	kexec/arch/arm64/crashdump-arm64.c \
++	kexec/arch/arm64/firmware-dt.c \
+ 	kexec/arch/arm64/kexec-arm64.c \
+ 	kexec/arch/arm64/kexec-elf-arm64.c \
+ 	kexec/arch/arm64/kexec-uImage-arm64.c \
+@@ -28,6 +29,7 @@
+ dist += $(arm64_KEXEC_SRCS) \
+ 	kexec/arch/arm64/include/arch/options.h \
+ 	kexec/arch/arm64/crashdump-arm64.h \
++	kexec/arch/arm64/firmware-dt.h \
+ 	kexec/arch/arm64/image-header.h \
+ 	kexec/arch/arm64/iomem.h \
+ 	kexec/arch/arm64/kexec-arm64.h \
+--- /dev/null
++++ b/kexec/arch/arm64/firmware-dt.c
+@@ -0,0 +1,134 @@
++/*
++ * Boot firmware completes the device tree before it starts the kernel. A
++ * device tree file given with --dtb has not been through the firmware, so
++ * take what is missing from the running system.
++ */
++
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <libfdt.h>
++
++#include "firmware-dt.h"
++
++/* Set by the U-Boot of Qualcomm IPQ boards, and read by their drivers */
++static const char *const root_props[] = {
++	"soc_version_major",
++	"soc_version_minor",
++};
++
++static int next_memory(const void *fdt, int node)
++{
++	return fdt_node_offset_by_prop_value(fdt, node, "device_type",
++					     "memory", sizeof("memory"));
++}
++
++static int cells(const void *fdt, const char *name, int missing)
++{
++	int len;
++	const uint32_t *prop = fdt_getprop(fdt, 0, name, &len);
++
++	return prop && len == sizeof(*prop) ? (int)fdt32_to_cpu(*prop) : missing;
++}
++
++/* Many files have a memory node of size 0 for the firmware to fill in. */
++static int has_memory(const void *fdt)
++{
++	int address_cells = cells(fdt, "#address-cells", 2);
++	int entry_cells = address_cells + cells(fdt, "#size-cells", 1);
++	int node, len, i;
++
++	for (node = next_memory(fdt, -1); node >= 0;
++	     node = next_memory(fdt, node)) {
++		const uint32_t *reg = fdt_getprop(fdt, node, "reg", &len);
++
++		if (!reg || entry_cells <= 0)
++			continue;
++		for (i = 0; i < len / (int)sizeof(*reg); i++)
++			if (i % entry_cells >= address_cells && reg[i])
++				return 1;
++	}
++	return 0;
++}
++
++static int copy_memory(const void *from, void *to)
++{
++	int node, copy, len, ret;
++
++	if (cells(from, "#address-cells", 2) != cells(to, "#address-cells", 2) ||
++	    cells(from, "#size-cells", 1) != cells(to, "#size-cells", 1))
++		return -FDT_ERR_BADSTRUCTURE;
++
++	for (node = next_memory(from, -1); node >= 0;
++	     node = next_memory(from, node)) {
++		const char *name = fdt_get_name(from, node, NULL);
++		const void *reg = fdt_getprop(from, node, "reg", &len);
++
++		if (!name || !reg)
++			continue;
++		copy = fdt_subnode_offset(to, 0, name);
++		if (copy == -FDT_ERR_NOTFOUND)
++			copy = fdt_add_subnode(to, 0, name);
++		if (copy < 0)
++			return copy;
++		ret = fdt_setprop(to, copy, "device_type", "memory",
++				  sizeof("memory"));
++		if (!ret)
++			ret = fdt_setprop(to, copy, "reg", reg, len);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
++int firmware_dt_complete(const void *running, char **dtb, off_t *size)
++{
++	int new_size, len, ret;
++	unsigned int i;
++	void *new;
++
++	ret = fdt_check_header(running);
++	if (!ret)
++		ret = fdt_check_header(*dtb);
++	if (ret)
++		return ret;
++
++	/* Large enough, because everything added comes from the running one */
++	new_size = fdt_totalsize(*dtb) + fdt_totalsize(running);
++	new = malloc(new_size);
++	if (!new)
++		return -FDT_ERR_NOSPACE;
++	ret = fdt_open_into(*dtb, new, new_size);
++	if (ret)
++		goto error;
++
++	if (!has_memory(new)) {
++		ret = copy_memory(running, new);
++		if (ret)
++			goto error;
++		if (!has_memory(new))
++			fprintf(stderr, "kexec: Warning: the device tree does not describe any memory.\n");
++	}
++
++	for (i = 0; i < sizeof(root_props) / sizeof(root_props[0]); i++) {
++		const void *value = fdt_getprop(running, 0, root_props[i], &len);
++
++		if (!value || fdt_getprop(new, 0, root_props[i], NULL))
++			continue;
++		ret = fdt_setprop(new, 0, root_props[i], value, len);
++		if (ret)
++			goto error;
++	}
++
++	ret = fdt_pack(new);
++	if (ret)
++		goto error;
++	free(*dtb);
++	*dtb = new;
++	*size = fdt_totalsize(new);
++	return 0;
++
++error:
++	free(new);
++	return ret;
++}
+--- /dev/null
++++ b/kexec/arch/arm64/firmware-dt.h
+@@ -0,0 +1,13 @@
++#ifndef FIRMWARE_DT_H
++#define FIRMWARE_DT_H
++
++#include <sys/types.h>
++
++/*
++ * Add the memory and SoC version of the running device tree to *dtb, where
++ * they are missing. Replaces *dtb, which must come from malloc(). Returns 0
++ * or a negative libfdt error, and then leaves *dtb as it was.
++ */
++int firmware_dt_complete(const void *running, char **dtb, off_t *size);
++
++#endif
+--- a/kexec/arch/arm64/kexec-arm64.c
++++ b/kexec/arch/arm64/kexec-arm64.c
+@@ -28,6 +28,7 @@
+ #include "crashdump.h"
+ #include "crashdump-arm64.h"
+ #include "dt-ops.h"
++#include "firmware-dt.h"
+ #include "fs2dt.h"
+ #include "iomem.h"
+ #include "kexec-syscall.h"
+@@ -722,6 +723,7 @@
+ 	uint64_t purgatory_sink;
+ 	char *initrd_buf = NULL;
+ 	struct dtb dtb;
++	struct dtb running_dtb;
+ 	char command_line[COMMAND_LINE_SIZE] = "";
+ 
+ 	if (arm64_opts.command_line) {
+@@ -745,6 +747,15 @@
+ 	if (arm64_opts.dtb) {
+ 		dtb.name = "dtb_user";
+ 		dtb.buf = slurp_file(arm64_opts.dtb, &dtb.size);
++
++		/* Nothing to add where the firmware uses no device tree */
++		if (!read_1st_dtb(&running_dtb) &&
++		    firmware_dt_complete(running_dtb.buf, &dtb.buf, &dtb.size)) {
++			fprintf(stderr,
++				"kexec: Error: Cannot complete %s from the running device tree.\n",
++				arm64_opts.dtb);
++			return EFAILED;
++		}
+ 	} else {
+ 		result = read_1st_dtb(&dtb);
+ 
