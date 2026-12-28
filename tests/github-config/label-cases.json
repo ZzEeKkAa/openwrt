@@ -1,6 +1,7 @@
 {
   "target/linux/qualcommax/dts/ipq8072-cr1000a.dts": ["module/board-cr1000a"],
   "target/linux/qualcommax/ipq807x/base-files/lib/upgrade/platform.sh": ["module/board-cr1000a"],
+  "cr1000a/install/README.md": ["module/board-cr1000a"],
   "target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq8074-nss.dtsi": ["module/soc-dts"],
   "target/linux/qualcommax/config-6.18": ["module/kernel-config"],
   "target/linux/qualcommax/patches-6.18/0970-nvmem-qfprom-example.patch": ["module/qfprom"],

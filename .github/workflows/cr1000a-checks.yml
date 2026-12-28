@@ -36,7 +36,7 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq device-tree-compiler
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bsdextrautils device-tree-compiler
       - run: tests/run.sh
       - name: Every changed file has a module label
         if: github.event_name == 'pull_request'

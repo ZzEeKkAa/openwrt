@@ -269,6 +269,7 @@
     - "target/linux/generic/**/*-leds-*"
     - "package/boot/uboot-tools/uboot-envtools/files/qualcommax_ipq807x"
     - "**/leds-fan5646/**"
+    - "cr1000a/install/**"
 "module/soc-dts":
 - changed-files:
   - any-glob-to-any-file:
