@@ -66,6 +66,18 @@
 	status = "okay";
 };
 
+&soc {
+	/*
+	 * The same fuses as &qfprom, but read by the secure world. The name
+	 * differs from efuse@a4000 on purpose, so that the nodes do not merge:
+	 * the CPU voltage calibration must stay on the direct driver.
+	 */
+	sec_qfprom: sec-efuse@a4000 {
+		compatible = "qcom,ipq8074-sec-qfprom", "qcom,sec-qfprom";
+		reg = <0x000a4000 0x2000>;
+	};
+};
+
 &tlmm {
 	button_pins: button-state {
 		pins = "gpio42", "gpio44";
