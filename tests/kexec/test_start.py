@@ -55,6 +55,26 @@ class Start(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(calls, [])
 
+    def test_changes_nothing_unless_asked(self):
+        _, calls = self.start()
+        self.assertNotIn("keep_settings", calls[0])
+        self.assertNotIn("default_lan_ip", calls[0])
+
+    def test_passes_options_to_the_kernel(self):
+        result, calls = self.start("--keep-settings", "--lan-ip", "192.168.3.1/24")
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].endswith(
+            " fstools_ignore_partname=1 keep_settings=1 default_lan_ip=192.168.3.1/24"))
+        # The printed command must not lose the options
+        self.assertIn("start.sh --keep-settings --lan-ip 192.168.3.1/24 --now", result.stdout)
+
+    def test_rejects_wrong_addresses(self):
+        for address in ([], [""], ["--now"], ["192.168.3.1"], ["192.168.3.1/"],
+                        ["192.168.3.1/24/8"], ["192.168.3.1/24 init=/bin/sh"]):
+            result, calls = self.start("--lan-ip", *address)
+            self.assertNotEqual(result.returncode, 0, address)
+            self.assertEqual(calls, [], address)
+
     def test_rejects_unknown_options(self):
         result, calls = self.start("--nwo")
         self.assertNotEqual(result.returncode, 0)
