@@ -29,7 +29,7 @@ reviews:
         - The patch needs a description, an author and a Signed-off-by.
         - The patch changes one thing.
         - Do not comment on the style of unchanged context lines.
-    - path: "{target/linux,package/kernel}/**/*.{c,h}"
+    - path: "{target/linux,package/kernel,cr1000a/feed}/**/*.{c,h}"
       instructions: |
         Kernel code. Check locking, sleeping in atomic context, error
         paths, cleanup in reverse order, reference counts, endianness, and

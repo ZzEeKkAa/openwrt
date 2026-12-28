@@ -397,6 +397,11 @@
 - changed-files:
   - any-glob-to-any-file:
     - "README.md"
+"module/feed":
+- changed-files:
+  - any-glob-to-any-file:
+    - "feeds.conf.default"
+    - "cr1000a/feed/README.md"
 "module/tests-ci":
 - changed-files:
   - any-glob-to-any-file:
