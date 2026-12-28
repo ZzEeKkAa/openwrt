@@ -75,10 +75,13 @@ jobs:
           CONFIG_TARGET_qualcommax_ipq807x=y
           CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y
           CONFIG_TARGET_ROOTFS_INITRAMFS=y
+          CONFIG_KERNEL_KEXEC=y
+          CONFIG_PACKAGE_kexec=y
           CONFIG
           ./scripts/ext-toolchain.sh --toolchain /external-toolchain/openwrt-toolchain-*/toolchain-* \
             --overwrite-config --config qualcommax/ipq807x
           grep -x CONFIG_TARGET_qualcommax_ipq807x_DEVICE_verizon_cr1000a=y .config
+          grep -x CONFIG_PACKAGE_kexec=y .config
           ./scripts/diffconfig.sh
 
       - name: Set up the compiler cache
@@ -111,6 +114,10 @@ jobs:
 
       - name: Check and unpack the image
         run: |
+          # The kernel drops an option without an error when a dependency is missing
+          for option in CONFIG_KEXEC CONFIG_HOTPLUG_CPU; do
+            grep -x "$option=y" build_dir/target-*/linux-qualcommax_ipq807x/linux-*/.config
+          done
           mkdir image
           cp bin/targets/qualcommax/ipq807x/*-verizon_cr1000a-initramfs-uImage.itb image/cr1000a-initramfs.itb
           cp bin/targets/qualcommax/ipq807x/{config,version}.buildinfo image/
