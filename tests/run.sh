@@ -27,6 +27,9 @@ echo "== Default network"
 python3 tests/network/test_board_network.py
 python3 tests/network/test_default_lan_ip.py
 
+echo "== Kept settings"
+python3 tests/settings/test_keep_settings.py
+
 echo "== Device trees"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
