@@ -36,7 +36,7 @@ firmware with kernel 4.4 has no kexec. You need root access to the router.
    `ssh root@192.168.1.1`
 
 If the router does not come back, turn the power off and on. The serial
-console (1.8 V, 115200 baud) shows what happened.
+console (3.3 V, 115200 baud) shows what happened.
 
 ## What is in the folder
 
