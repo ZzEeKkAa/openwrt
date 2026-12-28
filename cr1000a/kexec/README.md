@@ -1,7 +1,7 @@
 # Start OpenWrt from RAM
 
 Kexec replaces the running kernel with another one. This starts OpenWrt on a
-CR1000A without changing the flash: turn the power off and on, and the stock
+CR1000A without changing the installed firmware: turn the power off and on, and the stock
 firmware is back.
 
 **Tested on** hardware revision 0.0.D with stock firmware 3.6.0.2. Older stock
@@ -37,10 +37,43 @@ firmware with kernel 4.4 has no kexec. You need root access to the router.
    `ssh root@192.168.1.1`
 
    OpenWrt makes new SSH keys at every start from RAM, so `ssh` warns that the
-   key has changed. Remove the old one with `ssh-keygen -R 192.168.1.1`.
+   key has changed. Remove the old one with `ssh-keygen -R 192.168.1.1`, or
+   keep the settings as described below.
 
 If the router does not come back, turn the power off and on. The serial
 console (3.3 V, 115200 baud) shows what happened.
+
+## Options
+
+Add them to both commands of step 3, in any order:
+
+```sh
+sh /tmp/k/start.sh --lan-ip 192.168.3.1/24 --keep-settings --now
+```
+
+**`--lan-ip 192.168.3.1/24`** sets the first LAN address, for when your own
+network already uses 192.168.1.1. It has no effect once there are settings.
+Failsafe mode still uses 192.168.1.1.
+
+**`--keep-settings`** keeps all changes to `/etc`: SSH keys, passwords and
+configuration. They survive a power cycle and also apply to newer images.
+Installed packages are not kept.
+
+- This writes to the flash, to the 128 MB partition `rootfs_data`. The stock
+  firmware 3.6.0.2 has it but does not use it. Nothing is formatted.
+- Use the option at every start. Without it, OpenWrt starts with default
+  settings and leaves the kept ones alone.
+- To delete the kept settings, start without the option, then:
+
+  ```sh
+  . /lib/functions.sh
+  mount -t ext4 "$(find_mmc_part rootfs_data)" /mnt
+  rm -rf /mnt/ram-boot
+  umount /mnt
+  ```
+
+Under the hood these are the kernel arguments `default_lan_ip=192.168.3.1/24`
+and `keep_settings=1`. They also work in the `bootargs` of U-Boot.
 
 ## What is in the folder
 
