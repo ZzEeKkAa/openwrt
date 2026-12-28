@@ -1,0 +1,30 @@
+# With the kernel argument keep_settings=1, a CR1000A that runs from RAM keeps
+# its changes to /etc on the partition "rootfs_data". The stock firmware has
+# this partition but never mounts it. It is never formatted here.
+# This must run before 82_config_generate creates the default configuration.
+
+cr1000a_keep_settings() {
+	local mnt=/mnt/settings
+	local dir=$mnt/ram-boot
+	local dev
+
+	[ "$(cmdline_get_var keep_settings)" = 1 ] || return 0
+	[ "$(board_name)" = "verizon,cr1000a" ] || return 0
+
+	dev=$(find_mmc_part rootfs_data)
+	mkdir -p $mnt
+	if [ -z "$dev" ] || ! mount -t ext4 -o noatime "$dev" $mnt; then
+		echo "keep_settings: cannot mount rootfs_data, settings are lost at power off" > /dev/kmsg
+		return 0
+	fi
+
+	# These belong to the image, which may be newer than the settings: its
+	# first-boot scripts, hardware description and list of packages
+	rm -rf $dir/etc/uci-defaults $dir/etc/board.json $dir/etc/board-base.json \
+		$dir/etc/apk/world $dir/work
+	mkdir -p $dir/etc $dir/work
+	mount -t overlay -o "lowerdir=/etc,upperdir=$dir/etc,workdir=$dir/work" settings /etc ||
+		echo "keep_settings: cannot mount /etc, settings are lost at power off" > /dev/kmsg
+}
+
+boot_hook_add initramfs cr1000a_keep_settings
