@@ -335,6 +335,10 @@
   - any-glob-to-any-file:
     - "target/linux/**/*kexec*"
     - "target/linux/**/*smp2p*"
+"module/clock":
+- changed-files:
+  - any-glob-to-any-file:
+    - "target/linux/qualcommax/patches-*/*-clk-*"
 "module/netfilter":
 - changed-files:
   - any-glob-to-any-file:
