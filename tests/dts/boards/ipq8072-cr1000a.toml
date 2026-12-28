@@ -42,6 +42,8 @@ readable = [
 
 protected = [
   { name = "NSS", start = 0x40000000, size = 0x1000000 },
+  # From the device tree in stock firmware 3.6.0.2, not in the published source
+  { name = "TZ app data", start = 0x4a300000, size = 0x100000 },
   { name = "TZ apps", start = 0x4a400000, size = 0x200000 },
   { name = "U-Boot", start = 0x4a600000, size = 0x400000 },
   { name = "SBL", start = 0x4aa00000, size = 0x100000 },
