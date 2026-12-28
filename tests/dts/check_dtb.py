@@ -15,6 +15,11 @@ memory regions do not overlap. EXPECTED.toml may contain:
   node = "&qfprom"
   children = 19
 
+  [[readable]]     # the cells of this fuse node lie in one of these ranges
+  node = "&qfprom"
+  start = 0x238
+  end = 0x24c
+
   [[protected]]    # memory that Linux must not use
   name = "TZ"
   start = 0x4ac00000
@@ -100,6 +105,16 @@ def check(nodes, expected):
                     if start + size > limit:
                         errors.append(f"{cell.path}: ends at {start + size:#x}, "
                                       f"outside the {limit:#x} byte fuse region")
+
+    readable = {}
+    for item in expected.get("readable", []):
+        readable.setdefault(item["node"], []).append((item["start"], item["end"]))
+    for name, ranges in readable.items():
+        node = find(name)
+        for cell in node.children if node else []:
+            for start, size in cell.reg():
+                if not any(low <= start and start + size <= high for low, high in ranges):
+                    errors.append(f"{cell.path}: not in a readable part of the fuses")
 
     reserved = sorted((start, start + size, node)
                       for node in getattr(nodes.get("/reserved-memory"), "children", [])
