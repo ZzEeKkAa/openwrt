@@ -11,12 +11,17 @@
 
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
 
 / {
 	model = "Verizon CR1000A";
 	compatible = "verizon,cr1000a", "qcom,ipq8074";
 
 	aliases {
+		led-boot = &led_status_white;
+		led-failsafe = &led_status_red;
+		led-running = &led_status_white;
+		led-upgrade = &led_status_blue;
 		serial0 = &blsp1_uart5;
 	};
 
@@ -51,6 +56,72 @@
 			debounce-interval = <60>;
 		};
 	};
+
+	/*
+	 * The front LED has a white part on a FAN5646 and a red, green and blue
+	 * part on the LP5562 below. The FAN5646 has no driver in Linux, the
+	 * binding is the one of the leds-fan5646 module.
+	 */
+	led_status_white: led-white {
+		compatible = "fsi,leds-fan5646";
+		label = "white:status";
+		linux-name = "white:status";
+		gpios = <&tlmm 29 GPIO_ACTIVE_HIGH>;
+		full-current = <0xc0>; /* 20 mA */
+		tsleep = <3>; /* us */
+		default-state = "on";
+		fan5646-supply = <&reg_led>;
+	};
+
+	/* The module needs a supply. No pin that switches it is known. */
+	reg_led: regulator-led {
+		compatible = "regulator-fixed";
+		regulator-name = "led";
+		regulator-always-on;
+	};
+};
+
+&blsp1_i2c3 {
+	status = "okay";
+
+	pinctrl-0 = <&i2c_led_pins>;
+	pinctrl-names = "default";
+
+	led-controller@30 {
+		compatible = "ti,lp5562";
+		reg = <0x30>;
+		clock-mode = /bits/ 8 <1>; /* internal */
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* Currents are in steps of 0.1 mA */
+		led_status_red: led@0 {
+			reg = <0>;
+			chan-name = "red:status";
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_STATUS;
+			led-cur = /bits/ 8 <0x20>;
+			max-cur = /bits/ 8 <0x60>;
+		};
+
+		led_status_green: led@1 {
+			reg = <1>;
+			chan-name = "green:status";
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_STATUS;
+			led-cur = /bits/ 8 <0x20>;
+			max-cur = /bits/ 8 <0x60>;
+		};
+
+		led_status_blue: led@2 {
+			reg = <2>;
+			chan-name = "blue:status";
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_STATUS;
+			led-cur = /bits/ 8 <0x20>;
+			max-cur = /bits/ 8 <0x60>;
+		};
+	};
 };
 
 &blsp1_uart5 {
@@ -72,5 +143,12 @@
 		function = "gpio";
 		drive-strength = <8>;
 		bias-pull-up;
+	};
+
+	i2c_led_pins: i2c-led-state {
+		pins = "gpio46", "gpio47";
+		function = "blsp2_i2c";
+		drive-strength = <8>;
+		bias-disable;
 	};
 };
