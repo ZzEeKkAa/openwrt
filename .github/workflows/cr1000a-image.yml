@@ -1,7 +1,8 @@
 name: CR1000A image
 
-# Builds the image that runs from RAM. To get it, open a run of this workflow
-# and download "cr1000a-..." under "Artifacts". This needs a GitHub account.
+# Builds the image that runs from RAM and the one to install. To get them, open
+# a run of this workflow and download "cr1000a-..." under "Artifacts". This
+# needs a GitHub account.
 on:
   pull_request:
     paths: &paths
@@ -126,6 +127,11 @@ jobs:
           cp bin/targets/qualcommax/ipq807x/*.manifest image/ || true
           python3 tests/image/unpack_image.py image/cr1000a-initramfs.itb image/kexec
           cmp image/kexec/cr1000a.dtb build_dir/target-*/linux-qualcommax_ipq807x/image-ipq8072-cr1000a.dtb
+          # The image to install has the same hardware description
+          cp bin/targets/qualcommax/ipq807x/*-verizon_cr1000a-squashfs-sysupgrade.bin image/cr1000a-sysupgrade.bin
+          tar xOf image/cr1000a-sysupgrade.bin sysupgrade-verizon_cr1000a/kernel > kernel.itb
+          python3 tests/image/unpack_image.py kernel.itb installed
+          cmp installed/cr1000a.dtb image/kexec/cr1000a.dtb
           # The build removed the source of kexec, so unpack and patch it again
           make package/boot/kexec-tools/{clean,prepare}
           source=$(echo build_dir/target-*/kexec-tools-*/)
