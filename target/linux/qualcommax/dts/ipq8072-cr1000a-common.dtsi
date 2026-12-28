@@ -24,6 +24,14 @@
 		stdout-path = "serial0:115200n8";
 	};
 
+	reserved-memory {
+		/* The stock firmware keeps this for the secure world as well */
+		tzapp_data@4a300000 {
+			reg = <0x0 0x4a300000 0x0 0x100000>;
+			no-map;
+		};
+	};
+
 	keys {
 		compatible = "gpio-keys";
 		pinctrl-0 = <&button_pins>;
