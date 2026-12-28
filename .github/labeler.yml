@@ -334,6 +334,8 @@
 - changed-files:
   - any-glob-to-any-file:
     - "target/linux/**/*kexec*"
+    - "package/boot/kexec-tools/**"
+    - "cr1000a/kexec/**"
     - "target/linux/**/*smp2p*"
 "module/clock":
 - changed-files:

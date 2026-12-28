@@ -20,6 +20,9 @@ python3 tests/dts/test_dts.py
 echo "== Image check"
 python3 tests/image/test_unpack_image.py
 
+echo "== Start by kexec"
+python3 tests/kexec/test_start.py
+
 echo "== Default network"
 python3 tests/network/test_board_network.py
 
