@@ -548,12 +548,13 @@ TARGET_DEVICES += tplink_eap660hd-v1
 
 define Device/verizon_cr1000a
 	$(call Device/FitImage)
+	$(call Device/EmmcImage)
 	DEVICE_VENDOR := Verizon
 	DEVICE_MODEL := CR1000A
 	DEVICE_DTS_CONFIG := config@hk10
+	KERNEL_SIZE := 20480k
 	SOC := ipq8072
-	# Only the initramfs image, until sysupgrade knows this board
-	IMAGES :=
+	IMAGES := sysupgrade.bin
 endef
 TARGET_DEVICES += verizon_cr1000a
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs all checks that need no OpenWrt build (level T1).
-# Needs git, a C compiler, dtc, node with npm, and Python 3.11 or newer.
+# Needs git, a C compiler, dtc, hexdump, GNU tar, node with npm, and Python 3.11
+# or newer.
 # Expected values for a board go to tests/dts/boards/<name of the .dts>.toml
 set -e
 cd "$(dirname "$0")/.."
@@ -29,6 +30,9 @@ python3 tests/network/test_default_lan_ip.py
 
 echo "== Kept settings"
 python3 tests/settings/test_keep_settings.py
+
+echo "== Install"
+python3 tests/install/test_install.py
 
 echo "== Device trees"
 out=$(mktemp -d)

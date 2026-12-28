@@ -147,6 +147,13 @@ linksys_mx_pre_upgrade() {
 }
 
 platform_check_image() {
+	case "$(board_name)" in
+	verizon,cr1000a)
+		cr1000a_check_image "$1"
+		return $?
+		;;
+	esac
+
 	return 0;
 }
 
@@ -281,6 +288,9 @@ platform_do_upgrade() {
 	tplink,eap660hd-v1)
 		tplink_do_upgrade "$1"
 		;;
+	verizon,cr1000a)
+		cr1000a_do_upgrade "$1"
+		;;
 	yuncore,ax880)
 		active="$(fw_printenv -n active)"
 		if [ "$active" -eq "1" ]; then
@@ -335,6 +345,7 @@ platform_copy_config() {
 	prpl,haze|\
 	qnap,301w|\
 	spectrum,sax1v1k|\
+	verizon,cr1000a|\
 	zyxel,nbg7815)
 		emmc_copy_config
 		;;
