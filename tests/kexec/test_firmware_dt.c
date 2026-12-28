@@ -104,10 +104,11 @@ static int has_version(const void *fdt, int version)
 static int complete(const struct tree *running, const struct tree *new, char **fdt)
 {
 	char *from = build(running);
-	off_t size = 0;
+	off_t size;
 	int ret;
 
 	*fdt = build(new);
+	size = fdt_totalsize(*fdt);
 	ret = firmware_dt_complete(from, fdt, &size);
 	if (!ret) {
 		CHECK(size == (off_t)fdt_totalsize(*fdt));
@@ -182,12 +183,27 @@ static void test_rejects_a_damaged_file(void)
 	free(fdt);
 }
 
-static char *load(const char *name)
+static void test_rejects_a_truncated_file(void)
+{
+	char *from = build(&router), *whole = build(&router), *fdt;
+	off_t size = fdt_totalsize(whole) - 8;
+
+	/* Exactly this large, so that the sanitizer notices any read beyond */
+	fdt = malloc(size);
+	memcpy(fdt, whole, size);
+	CHECK(firmware_dt_complete(from, &fdt, &size) == -FDT_ERR_TRUNCATED);
+	free(from);
+	free(whole);
+	free(fdt);
+}
+
+static char *load(const char *name, off_t *size)
 {
 	char *buf = calloc(1, 1 << 20);
 	FILE *f = fopen(name, "rb");
 
-	if (!f || !fread(buf, 1, 1 << 20, f)) {
+	*size = f ? fread(buf, 1, 1 << 20, f) : 0;
+	if (!*size) {
 		perror(name);
 		exit(1);
 	}
@@ -198,16 +214,19 @@ static char *load(const char *name)
 int main(int argc, char **argv)
 {
 	if (argc == 4) {
-		char *fdt = load(argv[2]);
-		off_t size;
+		off_t running_size, size;
+		char *running = load(argv[1], &running_size);
+		char *fdt = load(argv[2], &size);
 		FILE *f;
-		int ret = firmware_dt_complete(load(argv[1]), &fdt, &size);
+		int ret = firmware_dt_complete(running, &fdt, &size);
 
 		f = ret ? NULL : fopen(argv[3], "wb");
 		if (!f || fwrite(fdt, 1, size, f) != (size_t)size || fclose(f)) {
 			printf("FAIL %s: %d\n", argv[2], ret);
 			return 1;
 		}
+		free(running);
+		free(fdt);
 		return 0;
 	}
 	test_adds_what_is_missing();
@@ -216,7 +235,8 @@ int main(int argc, char **argv)
 	test_fills_an_empty_memory_node_with_an_address();
 	test_rejects_other_address_sizes();
 	test_rejects_a_damaged_file();
+	test_rejects_a_truncated_file();
 	if (!failed)
-		printf("Device tree completion: 6 tests passed\n");
+		printf("Device tree completion: 7 tests passed\n");
 	return failed;
 }
