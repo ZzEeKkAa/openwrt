@@ -32,7 +32,7 @@ Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
  	kexec/arch/arm64/kexec-arm64.h \
 --- /dev/null
 +++ b/kexec/arch/arm64/firmware-dt.c
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,137 @@
 +/*
 + * Boot firmware completes the device tree before it starts the kernel. A
 + * device tree file given with --dtb has not been through the firmware, so
@@ -127,6 +127,9 @@ Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
 +		ret = fdt_check_header(*dtb);
 +	if (ret)
 +		return ret;
++	/* The header of a truncated file still has the full size */
++	if (*size < 0 || (uint64_t)*size < fdt_totalsize(*dtb))
++		return -FDT_ERR_TRUNCATED;
 +
 +	/* Large enough, because everything added comes from the running one */
 +	new_size = fdt_totalsize(*dtb) + fdt_totalsize(running);
@@ -169,7 +172,7 @@ Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
 +}
 --- /dev/null
 +++ b/kexec/arch/arm64/firmware-dt.h
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +#ifndef FIRMWARE_DT_H
 +#define FIRMWARE_DT_H
 +
@@ -177,8 +180,9 @@ Signed-off-by: Yevhenii Havrylko <egavrilko@gmail.com>
 +
 +/*
 + * Add the memory and SoC version of the running device tree to *dtb, where
-+ * they are missing. Replaces *dtb, which must come from malloc(). Returns 0
-+ * or a negative libfdt error, and then leaves *dtb as it was.
++ * they are missing. Replaces *dtb, which must come from malloc() and have
++ * *size bytes. Returns 0 or a negative libfdt error, and then leaves *dtb as
++ * it was.
 + */
 +int firmware_dt_complete(const void *running, char **dtb, off_t *size);
 +
