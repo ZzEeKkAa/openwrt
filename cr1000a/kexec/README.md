@@ -14,11 +14,12 @@ firmware with kernel 4.4 has no kexec. You need root access to the router.
 
 ## Steps
 
-1. Download the image: open a successful run of
-   [CR1000A image](https://github.com/ZzEeKkAa/openwrt/actions/workflows/cr1000a-image.yml)
-   and get `cr1000a-...` under "Artifacts". This needs a GitHub account.
+1. Download the image: open the latest successful run for
+   [the branch `cr1000a`](https://github.com/ZzEeKkAa/openwrt/actions/workflows/cr1000a-image.yml?query=branch%3Acr1000a+is%3Asuccess)
+   and get `cr1000a-...` under "Artifacts". This needs a GitHub account. Other
+   runs belong to pull requests, whose code may not be reviewed yet.
 2. Copy the content of its folder `kexec` to a new folder in `/tmp` on the
-   router. From another OpenWrt:
+   router. From a computer, when the router runs OpenWrt:
 
    ```sh
    ssh root@192.168.1.1 mkdir -p /tmp/k
@@ -34,6 +35,9 @@ firmware with kernel 4.4 has no kexec. You need root access to the router.
 
 4. After about a minute, connect to the new system through the WAN jack:
    `ssh root@192.168.1.1`
+
+   OpenWrt makes new SSH keys at every start from RAM, so `ssh` warns that the
+   key has changed. Remove the old one with `ssh-keygen -R 192.168.1.1`.
 
 If the router does not come back, turn the power off and on. The serial
 console (3.3 V, 115200 baud) shows what happened.
