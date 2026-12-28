@@ -49,7 +49,8 @@ class KeepSettings(unittest.TestCase):
 
     def test_keeps_settings_but_not_what_belongs_to_the_image(self):
         keep = ["config/network", "dropbear/dropbear_ed25519_host_key", "shadow", "apk/keys/mine"]
-        drop = ["uci-defaults/10_x", "board.json", "board-base.json", "apk/world"]
+        drop = ["uci-defaults/10_x", "board.json", "board-base.json", "apk/world",
+                "config/ubootenv", "fw_env.config"]
         for name in keep + drop:
             (self.kept / name).parent.mkdir(parents=True, exist_ok=True)
             (self.kept / name).write_text("x")
