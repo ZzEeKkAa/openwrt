@@ -29,6 +29,10 @@ value = [
   { node = "&qfprom", property = "reg", value = [0xa4000, 0x250] },
 ]
 count = [{ node = "&qfprom", children = 19 }]
+readable = [
+  { node = "&qfprom", start = 0x124, end = 0x128 },
+  { node = "&qfprom", start = 0x238, end = 0x24c },
+]
 protected = [{ name = "TZ", start = 0x4ac00000, size = 0x400000 }]
 """)
 
@@ -57,6 +61,8 @@ class DeviceTree(unittest.TestCase):
                          "outside the 0x240 byte fuse region")
         self.assertRegex(self.errors("&qfprom { extra@10 { reg = <0x10 1>; }; };"),
                          "20 children, expected 19")
+        self.assertRegex(self.errors("&qfprom { extra@24b { reg = <0x24b 2>; }; };"),
+                         "extra@24b: not in a readable part")
 
     def test_wrong_value(self):
         self.assertRegex(self.errors(source=GOOD.replace("42", "44")), "gpios is")

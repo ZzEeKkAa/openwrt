@@ -1,0 +1,41 @@
+# Hardware values of the Verizon CR1000A, from Verizon's kernel source:
+# https://github.com/ZzEeKkAa/linux/blob/cr1000a-verizon/arch/arm64/boot/dts/qcom/ipq8074-hk10.dts
+
+value = [
+  { node = "/", property = "model", value = "Verizon CR1000A" },
+  { node = "&blsp1_uart5", property = "reg", value = [0x78b3000, 0x200] },
+  { node = "&blsp1_uart5", property = "status", value = "okay" },
+  { node = "&sdhc_1", property = "status", value = "okay" },
+  { node = "&button_wps", property = "gpios", value = ["&tlmm", 42, 1] },
+  { node = "&button_wps", property = "linux,code", value = [0x211] },
+  { node = "&button_reset", property = "gpios", value = ["&tlmm", 44, 1] },
+  { node = "&button_reset", property = "linux,code", value = [0x198] },
+
+  # Off until their pull requests
+  { node = "&switch", property = "status", value = "disabled" },
+  { node = "&edma", property = "status", value = "disabled" },
+  { node = "&wifi", property = "status", value = "disabled" },
+]
+
+# The CPU and NPU voltage calibration
+count = [{ node = "&qfprom", children = 19 }]
+
+# The only fuses that the driver reads. Others read as 0, so a cell there would
+# get a wrong value. Same list as in the kernel patch "nvmem: qfprom: keep out
+# the protected fuses of IPQ8074".
+readable = [
+  { node = "&qfprom", start = 0x124, end = 0x128 },
+  { node = "&qfprom", start = 0x238, end = 0x24c },
+]
+
+protected = [
+  { name = "NSS", start = 0x40000000, size = 0x1000000 },
+  { name = "TZ apps", start = 0x4a400000, size = 0x200000 },
+  { name = "U-Boot", start = 0x4a600000, size = 0x400000 },
+  { name = "SBL", start = 0x4aa00000, size = 0x100000 },
+  { name = "smem", start = 0x4ab00000, size = 0x100000 },
+  { name = "TZ", start = 0x4ac00000, size = 0x400000 },
+  { name = "Wi-Fi Q6", start = 0x4b000000, size = 0x5f00000 },
+  { name = "QDSS", start = 0x50f00000, size = 0x100000 },
+  { name = "M3 dump", start = 0x51000000, size = 0x100000 },
+]
