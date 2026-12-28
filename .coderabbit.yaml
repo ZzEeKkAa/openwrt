@@ -18,8 +18,9 @@ reviews:
   path_instructions:
     - path: "target/linux/qualcommax/**/*.{dts,dtsi}"
       instructions: |
-        - On CR1000A the memory-mapped qfprom node must end at or before
-          offset 0x250. Reading the rows above it crashes the kernel.
+        - The driver reads only the qfprom words 0x124 and 0x238 to 0x24b on
+          IPQ8074 and returns 0 for all others. A new nvmem cell outside them
+          needs a change of the kernel patch, and could crash the CR1000A.
         - Reserved memory must not overlap other reserved regions.
         - GPIOs, bus addresses and register addresses must match the
           comparison table in the PR description.
