@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs all checks that need no OpenWrt build (level T1).
-# Needs git, a C compiler, dtc, node with npm, and Python 3.11 or newer.
+# Needs git, GNU make and awk, perl, a C compiler, dtc, node with npm, and
+# Python 3.11 or newer.
 # Expected values for a board go to tests/dts/boards/<name of the .dts>.toml
 set -e
 cd "$(dirname "$0")/.."
@@ -25,6 +26,9 @@ python3 tests/kexec/test_start.py
 
 echo "== Default network"
 python3 tests/network/test_board_network.py
+
+echo "== Package feed"
+python3 tests/feed/test_feed.py
 
 echo "== Device trees"
 out=$(mktemp -d)
