@@ -7,8 +7,9 @@ for the Verizon CR1000A router.
 GitHub Actions on public runners, so that everyone can see how they were made.
 
 > [!WARNING]
-> Work in progress. There is no image to install yet, but you can
-> [start one from RAM](cr1000a/kexec/README.md) without changing the router.
+> Work in progress. You can [start an image from RAM](cr1000a/kexec/README.md)
+> without changing the router. [Installing it](cr1000a/install/README.md) was
+> tested on one router.
 
 ## How we work
 
