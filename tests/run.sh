@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs all checks that need no OpenWrt build (level T1).
-# Needs git, a C compiler, dtc, hexdump, GNU tar, node with npm, and Python 3.11
-# or newer.
+# Needs git, a C compiler, dtc, hexdump, GNU tar, make, patch, node with npm, and
+# Python 3.11 or newer.
 # Expected values for a board go to tests/dts/boards/<name of the .dts>.toml
 set -e
 cd "$(dirname "$0")/.."
@@ -33,6 +33,9 @@ python3 tests/settings/test_keep_settings.py
 
 echo "== Install"
 python3 tests/install/test_install.py
+
+echo "== Switch module"
+python3 tests/rtl930x-spi/test_sources.py
 
 echo "== Device trees"
 out=$(mktemp -d)
