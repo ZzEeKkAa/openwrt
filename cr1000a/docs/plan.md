@@ -19,8 +19,8 @@ Related: [hardware](hardware.md), [where the drivers come from](drivers.md).
 
 | What | Version |
 |---|---|
-| OpenWrt base | [`1e7005674e`](https://github.com/openwrt/openwrt/commit/1e7005674e), `main` of 2026-12-26. Stay on it until stage 2 works |
-| a_guy's release 11, the reference | [`126e0cbf5a`](https://github.com/tsg2k2/openwrt/commit/126e0cbf5a), branch `cr1000a-r11`, built on the same base. Commit hashes below are from it. PRs merged before 2026-12-27 quote release 10 |
+| OpenWrt base | [`365a1c4be6`](https://github.com/openwrt/openwrt/commit/365a1c4be6), `main` of 2026-12-29. Sync again only between groups of PRs, in a PR of its own |
+| a_guy's release 11, the reference | [`126e0cbf5a`](https://github.com/tsg2k2/openwrt/commit/126e0cbf5a), branch `cr1000a-r11`, built on the older [`c535805d7d`](https://github.com/openwrt/openwrt/commit/c535805d7d) of 2026-12-27. Commit hashes below are from it. PRs merged before 2026-12-27 quote release 10 |
 | MoCA driver | [kmod-phy-mxl371x](https://github.com/tsg2k2/kmod-phy-mxl371x) at `7d898266c777` |
 | Wi-Fi board file | [firmware_qca-wireless](https://github.com/tsg2k2/firmware_qca-wireless) at `944f483bee54` |
 
@@ -54,7 +54,8 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 * **T1** is a check without a build, **T2** a build or KUnit test, **T3** a test on
   the router.
 * **Reassembly check:** the finished imported file is identical to release 11,
-  except for differences that the PR lists.
+  except for differences that the PR lists. Our base is newer, so changes needed to
+  fit it are such differences.
 
 ## What can run in parallel
 
@@ -103,12 +104,13 @@ DTS and the kernel config.
 - **Between 1.21 and 1.22:** expect drops from 10G to slower ports, and do not create loops.
 - **1.22 stays in stage 1.** After it, the switch module matches release 11.
 - **Checked 2026-12-27:** the seven patches apply without the others. Adding the other 16 afterwards gives exactly the same source as a_guy's order, on release 11's `rtl_otto` files.
+- **Checked 2026-12-29 on the newer base, with 1.10:** 02 fails in `otto_l3.c` and `otto_dsa.c`, 16 in `otto_iso.c`, because OpenWrt changed the code around them. The other 21 apply, but 03, 04, 09, 13, 14 and 22 only with fuzz, so check where their changes end up.
 - **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22 brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
 - **Raw SPI debug access** stays in the source, switched off at build time as in release 11.
 
 **Staying in sync with a_guy:**
 
-1. Keep the patch files and their numbers unchanged. Gaps in the numbering are fine until 1.22.
+1. Keep the patch files and their numbers. Change a patch only where it does not fit our newer base, and list that in the PR. Gaps in the numbering are fine until 1.22.
 2. Our own fixes go into separate patches numbered from 90, and are offered to a_guy. The same goes for cleanup, such as unexplained register addresses and contradictory comments.
 3. The release stays pinned. Newer switch fixes are taken in their own PR.
 
@@ -144,6 +146,8 @@ Getting SPI support into OpenWrt's own `rtl_otto` driver could remove most of th
 | 1.47 | PPE offload: LAN to Wi-Fi in one bridge | 1.46 | `73f88dcf0b`, `c2a85d77b6` | 480 | T2: KUnit on the table hash |
 | 1.48 | PPE offload: Wi-Fi to LAN in one bridge. Close to the limit: move the last fix to its own PR if it grows | 1.47 | `73f88dcf0b`, `ac730cffcd`, `c147960c5c` | 495 | T2: KUnit on entry ageing |
 | 1.49 | PPE offload: connection point for the Wi-Fi driver | 1.48; T3: 1.21 | `73f88dcf0b` | 395 | T1: reassembly check. T3: repeat all Ethernet and NAT tests, nothing changed |
+
+**Number clash:** OpenWrt now uses the last VSI, 31, for `PPE_VSI_NO_VLAN` in `qca_ppe.h`. Release 11 uses the same one for `PPE_WIFI_L3_IF`, which therefore needs another number here.
 
 The Wi-Fi parts of 1.41 to 1.49 can only be tested for real in stage 2. A bug found there means a new image.
 

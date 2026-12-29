@@ -29,6 +29,9 @@ to upstream as possible. Read before you plan or change something:
 - Copy no Verizon code.
 - If the plan or a dependency changes, update `plan.md` in the same PR.
 - Clean history: rebase and merge. Messy history: squash.
+- A sync with OpenWrt has a branch named `pr/sync-openwrt-<date>` and always needs a
+  merge commit, so that OpenWrt's commits keep their hashes. Update the pinned version
+  in `plan.md` in the same PR.
 - After the merge, delete the PR branch on GitHub and locally. If another open PR is
   based on it, change the base of that PR to `cr1000a` and rebase only its own commits:
   `git rebase --onto origin/cr1000a <last commit of the merged branch>`.
