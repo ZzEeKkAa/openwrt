@@ -5,10 +5,17 @@ on:
     paths: &paths
       - .github/workflows/cr1000a-kunit.yml
       - tests/kunit/**
+      - tests/rtl930x-spi/**
+      - package/kernel/kmod-rtl930x-spi/**
       - scripts/patch-kernel.sh
       - target/linux/generic/**
       - target/linux/qualcommax/files/**
       - target/linux/qualcommax/patches-*/**
+      # The switch module is built from these
+      - target/linux/realtek/files-*/drivers/net/**
+      - target/linux/realtek/files-*/drivers/soc/realtek/**
+      - target/linux/realtek/files-*/drivers/thermal/**
+      - target/linux/realtek/files-*/include/**
   push:
     branches: [cr1000a]
     paths: *paths

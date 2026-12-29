@@ -49,6 +49,20 @@ done
 cp tests/kunit/tag_rtl_otto_test.c "$tree/net/dsa/"
 echo 'obj-$(CONFIG_KUNIT) += tag_rtl_otto_test.o' >> "$tree/net/dsa/Makefile"
 
+# The switch module, built into the kernel. Its tests need functions that are
+# private to a file, so they become part of that file.
+module=$tree/drivers/net/dsa/rtl930x-spi
+tests/rtl930x-spi/prepare.sh "$module" > "$work/patch.log" || {
+	tail -n 20 "$work/patch.log"
+	exit 1
+}
+sed -i 's/^obj-m /obj-$(CONFIG_KUNIT) /' "$module/Makefile"
+echo 'obj-y += rtl930x-spi/' >> "$tree/drivers/net/dsa/Makefile"
+cp tests/kunit/rtl930x_spi_test.c "$module/"
+echo '#include "rtl930x_spi_test.c"' >> "$module/rtl930x_spi.c"
+cp tests/kunit/otto_dsa_test.c "$module/dsa/"
+echo '#include "otto_dsa_test.c"' >> "$module/dsa/otto_dsa.c"
+
 cd "$tree"
 python3 tools/testing/kunit/kunit.py run --arch=um --build_dir="$work/build" \
 	--kunitconfig="$top/tests/kunit/kunitconfig" --jobs="$(nproc)"
