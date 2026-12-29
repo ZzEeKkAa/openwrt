@@ -14,7 +14,7 @@ GitHub Actions on public runners, so that everyone can see how they were made.
 ## How we work
 
 * **a_guy's work is the main reference.** Their
-  [release 10](https://github.com/tsg2k2/openwrt/tree/cr1000a-r10) already runs on
+  [release 11](https://github.com/tsg2k2/openwrt/tree/cr1000a-r11) already runs on
   this router, and most of the support comes from there. Authors keep the credit
   for their work.
 * **Clean, small steps.** We start from current OpenWrt and add one feature per
@@ -31,6 +31,9 @@ GitHub Actions on public runners, so that everyone can see how they were made.
 1. An image that boots, with all Ethernet ports and MoCA
 2. Wi-Fi, then hardware offload (NSS) with open firmware
 3. A second image with Qualcomm's own NSS firmware, for comparison
+
+Details: [the plan](cr1000a/docs/plan.md), [the hardware](cr1000a/docs/hardware.md)
+and [where the drivers come from](cr1000a/docs/drivers.md).
 
 ## Contributing
 
