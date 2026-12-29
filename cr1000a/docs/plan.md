@@ -92,7 +92,7 @@ DTS and the kernel config.
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
-| 1.10 | `rtl_otto` fixes for a switch behind another SoC | 1.01 | `5334a54e22` | 243 | T2: comment `/build realtek` on the PR, all its subtargets still build |
+| 1.10 | `rtl_otto` fixes for a switch behind another SoC, and the number of the `rtl_otto-8021q` protocol for the `realtek` target | 1.01 | `5334a54e22` | 246 | T2: comment `/build realtek` on the PR, all its subtargets still build |
 | 1.11 | Both tag drivers, `rtl_otto` and `rtl_otto-8021q`. Our DTS uses the second | 1.01 | `0725895f6e` (part) | 445 | T2: KUnit, tag written and read back, port number survives the VLAN ID |
 | 1.14 | Switch module: the whole package with patches 01, 02, 03, 04, 07, 10 and 13, not in the DTS yet | 1.10, 1.11; T3: 1.02 | `3394f0ba6e`, `ccd5dbd58b` | 2,950, **over** | T1: reassembly check, patches apply in order. T2: builds, KUnit on SPI message layout and PHY command encoding. T3: module loads and unloads cleanly |
 | 1.21 | RTL8221B probe fix (kernel crash), LAN ports in the DTS, **switch on**, WAN jack back to WAN ([#11](https://github.com/ZzEeKkAa/openwrt/issues/11)) | 1.08, 1.09, 1.14 | `efd3440186`, `fb8cdf903f` | 410 | T1: ports, PHY addresses and lanes match the stock profile. T3: SerDes registers compared with a dump from stock; lan1, lan2 and lan10g pass traffic after cold and warm boot; unplug and replug each port |
@@ -105,6 +105,7 @@ DTS and the kernel config.
 - **1.22 stays in stage 1.** After it, the switch module matches release 11.
 - **Checked 2026-12-27:** the seven patches apply without the others. Adding the other 16 afterwards gives exactly the same source as a_guy's order, on release 11's `rtl_otto` files.
 - **Checked 2026-12-29 on the newer base, with 1.10:** 02 fails in `otto_l3.c` and `otto_dsa.c`, 16 in `otto_iso.c`, because OpenWrt changed the code around them. The other 21 apply, but 03, 04, 09, 13, 14 and 22 only with fuzz, so check where their changes end up.
+- **Differences to release 11 after 1.10:** `otto_dsa.c`, `otto_l2.c` and `otto_qos.c` differ in three places, listed in the PR. The reassembly check of 1.22 must expect them.
 - **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22 brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
 - **Raw SPI debug access** stays in the source, switched off at build time as in release 11.
 
