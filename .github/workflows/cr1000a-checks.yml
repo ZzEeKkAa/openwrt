@@ -39,5 +39,6 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq bsdextrautils device-tree-compiler
       - run: tests/run.sh
       - name: Every changed file has a module label
-        if: github.event_name == 'pull_request'
+        # A sync with OpenWrt also changes files of other devices
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'pr/sync-')
         run: git diff --name-only --no-renames HEAD^1 | node tests/github-config/check.mjs --changed
