@@ -398,9 +398,12 @@
 - changed-files:
   - any-glob-to-any-file:
     - "README.md"
+    - "CLAUDE.md"
+    - "cr1000a/docs/**"
 "module/tests-ci":
 - changed-files:
   - any-glob-to-any-file:
     - ".github/**"
     - ".coderabbit.yaml"
+    - ".gitignore"
     - "tests/**"
