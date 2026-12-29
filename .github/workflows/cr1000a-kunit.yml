@@ -1,0 +1,33 @@
+name: CR1000A KUnit
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/cr1000a-kunit.yml
+      - tests/kunit/**
+      - scripts/patch-kernel.sh
+      - target/linux/generic/**
+      - target/linux/qualcommax/files/**
+      - target/linux/qualcommax/patches-*/**
+  push:
+    branches: [cr1000a]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kunit:
+    name: KUnit tests (T2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bc bison flex
+      - run: tests/kunit/run.sh

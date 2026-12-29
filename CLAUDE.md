@@ -46,4 +46,5 @@ to upstream as possible. Read before you plan or change something:
 - Refresh kernel patches with `make target/linux/refresh`.
 - PRs, commits and files never mention local paths. Link to GitHub instead.
 
-Run `tests/run.sh` before a push. It needs no OpenWrt build.
+Run `tests/run.sh` before a push, and `tests/kunit/run.sh` if the change has KUnit
+tests. Both need no OpenWrt build.
