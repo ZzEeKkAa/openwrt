@@ -12,7 +12,7 @@ One row per difference. Compare behaviour, not code style.
 Where to look:
 - Verizon kernel: https://github.com/ZzEeKkAa/linux/tree/cr1000a-verizon
 - Verizon U-Boot: https://github.com/ZzEeKkAa/u-boot/tree/cr1000a-verizon
-- a_guy release 10: https://github.com/tsg2k2/openwrt/tree/cr1000a-r10
+- a_guy release 11: https://github.com/tsg2k2/openwrt/tree/cr1000a-r11
 
 Verdict for our side: Same, Upgrade, Downgrade, Mixed or No counterpart.
 A downgrade needs a reason and, if there is one, the PR that fixes it.
@@ -22,7 +22,7 @@ Without a measurement, write "expected, not measured".
 | Compared with | Where I looked | Theirs | Ours | Verdict | Why, and evidence |
 |---|---|---|---|---|---|
 | Verizon | | | | | |
-| a_guy release 10 | | | | | |
+| a_guy release 11 | | | | | |
 
 ## Tests
 
