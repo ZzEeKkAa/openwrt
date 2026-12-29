@@ -37,7 +37,7 @@ reviews:
     - path: "package/kernel/nss-wifi/**"
       instructions: |
         These files are imported whole from
-        https://github.com/tsg2k2/openwrt/tree/cr1000a-r10
+        https://github.com/tsg2k2/openwrt/tree/cr1000a-r11
         Report real bugs, but do not comment on style.
     - path: "**/{base-files,files}/**/{*.sh,init.d/*,uci-defaults/*,hotplug.d/**}"
       instructions: |
@@ -51,7 +51,7 @@ reviews:
         mode: warning
         instructions: |
           The PR description has a table that compares the change with the
-          Verizon firmware and with a_guy release 10. Fail if the table is
+          Verizon firmware and with a_guy release 11. Fail if the table is
           missing or empty, if a row marked Downgrade gives no reason, or
           if the diff removes or weakens a feature that no row mentions.
           Otherwise pass.
@@ -60,3 +60,4 @@ knowledge_base:
     enabled: true
     filePatterns:
       - ".github/llm-review-rules.md"
+      - "cr1000a/docs/plan.md"
