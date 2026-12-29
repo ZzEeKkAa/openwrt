@@ -35,6 +35,8 @@ Release 11 is a branch without a tag. Check it for fixes before each import.
 | 1.02a, 1.02b | [#8](https://github.com/ZzEeKkAa/openwrt/pull/8), [#9](https://github.com/ZzEeKkAa/openwrt/pull/9): image build in CI, compiler cache |
 | 1.06 | [#15](https://github.com/ZzEeKkAa/openwrt/pull/15): front LED in the device tree |
 | 1.07, 1.09 | [#10](https://github.com/ZzEeKkAa/openwrt/pull/10): WAN port and full-size frames; the jack is the LAN until 1.21 |
+| 1.10, 1.11 | [#22](https://github.com/ZzEeKkAa/openwrt/pull/22), [#23](https://github.com/ZzEeKkAa/openwrt/pull/23): `rtl_otto` fixes for a switch behind another SoC, both tag drivers (off) |
+| 1.14 | [#25](https://github.com/ZzEeKkAa/openwrt/pull/25): switch module `kmod-rtl930x-spi` with patches 01, 02, 03, 04, 07, 10 and 13 of release 11 and our patch 90. Not in the image or the DTS yet |
 | 1.29, 1.30, 1.30a | [#12](https://github.com/ZzEeKkAa/openwrt/pull/12), [#13](https://github.com/ZzEeKkAa/openwrt/pull/13), [#17](https://github.com/ZzEeKkAa/openwrt/pull/17): kexec, start from RAM, kept settings |
 | 1.55 | [#18](https://github.com/ZzEeKkAa/openwrt/pull/18): install to the eMMC. Not tested yet: the fallback to stock with an erased kernel |
 
@@ -62,7 +64,7 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 | Track | Order |
 |---|---|
 | Board | 1.05, 1.50 and 1.53 in any order |
-| Switch | 1.10 and 1.11 in any order, then 1.14, then 1.21 (needs 1.08 too). 1.22 any time after 1.14 |
+| Switch | 1.21 (needs 1.08 too). The code of 1.22 can be written before it |
 | MoCA | 1.27, then 1.28 (needs 1.21) |
 | NSS core | 1.31, then 1.32 and 1.35 |
 | Ethernet hooks | 1.36 → 1.37 → 1.38; 1.39; 1.40 |
@@ -70,7 +72,7 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 | Wi-Fi fixes | 2.02, 2.04, 2.05 in any order; 2.03 → 2.06 |
 | NSS definitions and tools | 2.07 → 2.08; 2.15 |
 
-The longest chains start with 1.10 and 1.11 (LAN) and with 1.36 and 1.39 (final
+The longest chains start with 1.08 (LAN) and with 1.36 and 1.39 (final
 kernel), so start those early. Independent PRs may still conflict in the board
 DTS and the kernel config.
 
@@ -92,21 +94,25 @@ DTS and the kernel config.
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
-| 1.10 | `rtl_otto` fixes for a switch behind another SoC, and the number of the `rtl_otto-8021q` protocol for the `realtek` target | 1.01 | `5334a54e22` | 246 | T2: comment `/build realtek` on the PR, all its subtargets still build |
-| 1.11 | Both tag drivers, `rtl_otto` and `rtl_otto-8021q`. Our DTS uses the second | 1.01 | `0725895f6e` (part) | 445 | T2: KUnit, tag written and read back, port number survives the VLAN ID |
-| 1.14 | Switch module: the whole package with patches 01, 02, 03, 04, 07, 10 and 13, not in the DTS yet | 1.10, 1.11; T3: 1.02 | `3394f0ba6e`, `ccd5dbd58b` | 2,950, **over** | T1: reassembly check, patches apply in order. T2: builds, KUnit on SPI message layout and PHY command encoding. T3: module loads and unloads cleanly |
 | 1.21 | RTL8221B probe fix (kernel crash), LAN ports in the DTS, both tag drivers of 1.11 on in the kernel config, **switch on**, WAN jack back to WAN ([#11](https://github.com/ZzEeKkAa/openwrt/issues/11)) | 1.08, 1.09, 1.14 | `efd3440186`, `fb8cdf903f` | 410 | T1: ports, PHY addresses and lanes match the stock profile. T3: SerDes registers compared with a dump from stock; lan1, lan2 and lan10g pass traffic after cold and warm boot; unplug and replug each port |
 | 1.22 | The other 16 module patches: 05, 06, 08, 09, 11, 12 and 14 to 23. EEE off by default on lan10g | 1.14; T3: 1.21 | `3394f0ba6e`, `07818ef801`, `2f9cb5bef0`, `4e1a93b76d`, `7eed4445d2`, `14fe5a1233`, `73ae8f6fda`, `18ab502408` | 2,100, **over** | T1: reassembly check, the patched source is identical to release 11; the EEE default script with mocks. T3: see below |
 
 **T3 for 1.22:** repeat the LAN test with no drops under load, and UDP from a 10G host to a 2.5G port. Address table is correct after replugging. LLDP arrives on the right port. LACP, multicast, tagged VLANs and the storm limit work. A deliberate loop is blocked, also for broadcasts from the router. EEE stays off after a reboot.
 
-- **Why these seven patches come first:** 01 to 04 are the SPI, tagging and VLAN base. Without 10 the SerDes code should not compile, because it uses types our kernel lacks. Without 07, ports show link after a power-on but pass no traffic. Without 13, a_guy saw the boot hang. The choice comes from reading the patches; it is not built or booted yet. If a port fails in 1.21, move the missing patch forward, starting with 08.
-- **Between 1.21 and 1.22:** expect drops from 10G to slower ports, and do not create loops LLDP and other link-local frames of the router do not leave a bridged port before patch 15 (from reading the code).
+- **Why 1.14 has only seven patches:** 01 to 04 are the SPI, tagging and VLAN base. Without 10 the SerDes code should not compile, because it uses types our kernel lacks. Without 07, ports show link after a power-on but pass no traffic. Without 13, a_guy saw the boot hang. The choice comes from reading the patches; the module builds and loads, but has not run with the switch yet. If a port fails in 1.21, move the missing patch forward, starting with 08.
+- **Between 1.21 and 1.22:** expect drops from 10G to slower ports, and do not create loops. LLDP and other link-local frames of the router do not leave a bridged port before patch 15 (from reading the code).
+- **Also between 1.21 and 1.22:** VLAN filtering that is turned on for a bridge that already has its ports does not work until its VLANs change. DSA sets its flag only after the driver's function, and patch 22 fixes that. Turn it on before adding the ports (from reading the code).
+- **Our patch 90** undoes a failed `tag_8021q` setup, which release 11 leaves half done. It must stay the last patch. It applies after all 23 (checked 2026-12-29).
 - **Check in 1.22:** on a bridge with VLAN filtering, the `rtl_otto-8021q` driver sends link-local frames without a tag for the port. Test LLDP and LACP there too.
-- **1.22 stays in stage 1.** After it, the switch module matches release 11.
+- **1.22 stays in stage 1.** After it, the switch module matches release 11, except for the differences below.
 - **Checked 2026-12-27:** the seven patches apply without the others. Adding the other 16 afterwards gives exactly the same source as a_guy's order, on release 11's `rtl_otto` files.
-- **Checked 2026-12-29 on the newer base, with 1.10:** 02 fails in `otto_l3.c` and `otto_dsa.c`, 16 in `otto_iso.c`, because OpenWrt changed the code around them. The other 21 apply, but 03, 04, 09, 13, 14 and 22 only with fuzz, so check where their changes end up.
-- **Differences to release 11 after 1.10:** `otto_dsa.c`, `otto_l2.c` and `otto_qos.c` differ in three places, listed in the PR. The reassembly check of 1.22 must expect them.
+- **Patches on the newer base (2026-12-29):** patch 16 fails in `otto_iso.c`, because OpenWrt changed the code around it, and 1.22 has to adapt it. The other 15 of 1.22 apply, but 09, 14 and 22 only with fuzz, so check where their changes end up.
+- **Differences to release 11 that the reassembly check of 1.22 must expect:**
+  - Three places in `otto_dsa.c`, `otto_l2.c` and `otto_qos.c`, listed in [#22](https://github.com/ZzEeKkAa/openwrt/pull/22).
+  - Patch 02: it also skips `otto_l3_devlink_register()`, which would crash without the L3 engine, and `otto_l3_external_quiesce()` is in `otto_l3tbl.c`, where OpenWrt moved the registers.
+  - The module contains the new files `otto_l3pie.c` and `otto_l3tbl.c`.
+  - Patch 90.
+- **Check in 1.21:** a port that leaves a bridge with VLAN filtering still passes traffic. The KUnit test only covers its VLAN and PVID.
 - **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22 brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
 - **Raw SPI debug access** stays in the source, switched off at build time as in release 11.
 
