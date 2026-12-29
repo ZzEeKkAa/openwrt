@@ -1,0 +1,130 @@
+From: Yevhenii Havrylko <egavrilko@gmail.com>
+Subject: [PATCH] net: dsa: rtl_otto: undo a failed tag_8021q setup
+
+Two error paths under the 802.1Q tagger left the switch half configured. DSA
+stops at the first VLAN that it cannot add, which should only happen when
+memory runs out.
+
+  - A port that failed to join a bridge stayed marked as its member and in its
+    port matrix, because DSA does not call the leave function after a failed
+    join. It could also keep the PVID of the bridge.
+  - A failed change to the 802.1Q tagger left the tag_8021q VLANs and PVIDs of
+    the ports that were already done.
+
+DSA itself does not remove the VLAN filters that it added to the conduit. They
+only let more frames in.
+
+---
+diff --git a/dsa/otto_dsa.c b/dsa/otto_dsa.c
+index e574aa5..c9d0d12 100644
+--- a/dsa/otto_dsa.c
++++ b/dsa/otto_dsa.c
+@@ -552,11 +552,37 @@ static int otto_dsa_tag_8021q_vlan_del(struct dsa_switch *ds, int port, u16 vid)
+ 	return 0;
+ }
+ 
++/* dsa_tag_8021q_register() failed and has freed its context, but the VLANs and
++ * PVIDs of the ports before the failing one are still set
++ */
++static void otto_dsa_tag_8021q_undo(struct dsa_switch *ds, enum dsa_tag_protocol old,
++				    const u16 *pvid)
++{
++	struct otto_dsa_priv *priv = ds->priv;
++	struct dsa_port *dp;
++
++	ds->tag_8021q_ctx = NULL;
++	priv->tag_proto = old;
++
++	dsa_switch_for_each_user_port(dp, ds) {
++		u16 vid = dsa_tag_8021q_standalone_vid(dp);
++
++		otto_dsa_tag_8021q_vlan_del(ds, dp->index, vid);
++		otto_dsa_tag_8021q_vlan_del(ds, priv->r->cpu_port, vid);
++
++		mutex_lock(&priv->reg_mutex);
++		priv->ports[dp->index].pvid = pvid[dp->index];
++		otto_vlan_port_commit_pvid(priv, dp->index);
++		mutex_unlock(&priv->reg_mutex);
++	}
++}
++
+ static int otto_dsa_93xx_change_tag_protocol(struct dsa_switch *ds,
+ 					     enum dsa_tag_protocol proto)
+ {
+ 	struct otto_dsa_priv *priv = ds->priv;
+ 	enum dsa_tag_protocol old = priv->tag_proto;
++	u16 pvid[OTTO_DSA_MAX_PORTS];
+ 	int err;
+ 
+ 	if (proto == (priv->tag_proto ?: DSA_TAG_PROTO_RTL_OTTO))
+@@ -581,10 +607,12 @@ static int otto_dsa_93xx_change_tag_protocol(struct dsa_switch *ds,
+ 		 * a standalone port never did: its frames reached the CPU untagged and the
+ 		 * tagger dropped them.
+ 		 */
++		for (int i = 0; i < OTTO_DSA_MAX_PORTS; i++)
++			pvid[i] = priv->ports[i].pvid;
+ 		priv->tag_proto = proto;
+ 		err = dsa_tag_8021q_register(ds, htons(ETH_P_8021Q));
+ 		if (err) {
+-			priv->tag_proto = old;
++			otto_dsa_tag_8021q_undo(ds, old, pvid);
+ 			return err;
+ 		}
+ 		/* Stop inserting the inline CPU tag; CPU-bound frames now
+@@ -602,6 +630,8 @@ static int otto_dsa_93xx_change_tag_protocol(struct dsa_switch *ds,
+ 	return 0;
+ }
+ 
++static void otto_dsa_port_unbridge(struct dsa_switch *ds, int port, struct dsa_bridge bridge);
++
+ static int otto_dsa_port_bridge_join(struct dsa_switch *ds, int port, struct dsa_bridge bridge,
+ 				     bool *tx_fwd_offload, struct netlink_ext_ack *extack)
+ {
+@@ -672,14 +702,28 @@ static int otto_dsa_port_bridge_join(struct dsa_switch *ds, int port, struct dsa
+ 	mutex_unlock(&priv->reg_mutex);
+ 	otto_l3_bridge_changed(priv);
+ 
+-	if (priv->tag_proto == DSA_TAG_PROTO_RTL_OTTO_8021Q)
+-		return dsa_tag_8021q_bridge_join(ds, port, bridge,
+-						 tx_fwd_offload, extack);
++	if (priv->tag_proto != DSA_TAG_PROTO_RTL_OTTO_8021Q)
++		return 0;
+ 
+-	return 0;
++	err = dsa_tag_8021q_bridge_join(ds, port, bridge, tx_fwd_offload, extack);
++	if (err) {
++		/* DSA does not call the leave function after a failed join */
++		otto_dsa_port_unbridge(ds, port, bridge);
++		/* Only this port can be in the bridge's VLAN, as DSA stops at the
++		 * first error. dsa_tag_8021q_bridge_leave() would also count the
++		 * CPU port twice in the standalone VLAN, which it never left.
++		 */
++		otto_dsa_tag_8021q_vlan_del(ds, port, dsa_tag_8021q_bridge_vid(bridge.num));
++		otto_dsa_tag_8021q_vlan_add(ds, port,
++					    dsa_tag_8021q_standalone_vid(dsa_to_port(ds, port)),
++					    BRIDGE_VLAN_INFO_UNTAGGED | BRIDGE_VLAN_INFO_PVID);
++	}
++
++	return err;
+ }
+ 
+-static void otto_dsa_port_bridge_leave(struct dsa_switch *ds, int port, struct dsa_bridge bridge)
++/* Everything of leaving a bridge except the tag_8021q VLANs */
++static void otto_dsa_port_unbridge(struct dsa_switch *ds, int port, struct dsa_bridge bridge)
+ {
+ 	struct otto_dsa_priv *priv = ds->priv;
+ 	int group;
+@@ -735,6 +779,13 @@ static void otto_dsa_port_bridge_leave(struct dsa_switch *ds, int port, struct d
+ 	/* The port may have been the last one with MAB */
+ 	otto_dsa_bridge_sync_sa_action(priv, bridge.dev);
+ 	otto_fdb_vlan_macs_changed(priv);
++}
++
++static void otto_dsa_port_bridge_leave(struct dsa_switch *ds, int port, struct dsa_bridge bridge)
++{
++	struct otto_dsa_priv *priv = ds->priv;
++
++	otto_dsa_port_unbridge(ds, port, bridge);
+ 
+ 	if (priv->tag_proto == DSA_TAG_PROTO_RTL_OTTO_8021Q)
+ 		dsa_tag_8021q_bridge_leave(ds, port, bridge);
