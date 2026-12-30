@@ -36,7 +36,7 @@ Release 11 is a branch without a tag. Check it for fixes before each import.
 | 1.06 | [#15](https://github.com/ZzEeKkAa/openwrt/pull/15): front LED in the device tree |
 | 1.07, 1.09 | [#10](https://github.com/ZzEeKkAa/openwrt/pull/10): WAN port and full-size frames; the jack is the LAN until 1.21 |
 | 1.10, 1.11 | [#22](https://github.com/ZzEeKkAa/openwrt/pull/22), [#23](https://github.com/ZzEeKkAa/openwrt/pull/23): `rtl_otto` fixes for a switch behind another SoC, both tag drivers (off) |
-| 1.14 | [#25](https://github.com/ZzEeKkAa/openwrt/pull/25): switch module `kmod-rtl930x-spi` with patches 01, 02, 03, 04, 07, 10 and 13 of release 11 and our patch 90. Not in the image or the DTS yet |
+| 1.14 | [#25](https://github.com/ZzEeKkAa/openwrt/pull/25): switch module `kmod-rtl930x-spi` with patches 01, 02, 03, 04, 07, 10 and 13 of release 11 and our patch 90. Not in the image or the DTS yet. **Temporary**, until 1.22 |
 | 1.29, 1.30, 1.30a | [#12](https://github.com/ZzEeKkAa/openwrt/pull/12), [#13](https://github.com/ZzEeKkAa/openwrt/pull/13), [#17](https://github.com/ZzEeKkAa/openwrt/pull/17): kexec, start from RAM, kept settings |
 | 1.55 | [#18](https://github.com/ZzEeKkAa/openwrt/pull/18): install to the eMMC. Not tested yet: the fallback to stock with an erased kernel |
 
@@ -64,7 +64,7 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 | Track | Order |
 |---|---|
 | Board | 1.05, 1.50 and 1.53 in any order |
-| Switch | 1.21 (needs 1.08 too). The code of 1.22 can be written before it |
+| Switch | 1.08, then 1.21, **LAN works**. Then 1.22a to 1.22i, mostly in any order |
 | MoCA | 1.27, then 1.28 (needs 1.21) |
 | NSS core | 1.31, then 1.32 and 1.35 |
 | Ethernet hooks | 1.36 → 1.37 → 1.38; 1.39; 1.40 |
@@ -95,34 +95,51 @@ DTS and the kernel config.
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
 | 1.21 | RTL8221B probe fix (kernel crash), LAN ports in the DTS, both tag drivers of 1.11 on in the kernel config, **switch on**, WAN jack back to WAN ([#11](https://github.com/ZzEeKkAa/openwrt/issues/11)) | 1.08, 1.09, 1.14 | `efd3440186`, `fb8cdf903f` | 410 | T1: ports, PHY addresses and lanes match the stock profile. T3: SerDes registers compared with a dump from stock; lan1, lan2 and lan10g pass traffic after cold and warm boot; unplug and replug each port |
-| 1.22 | The other 16 module patches: 05, 06, 08, 09, 11, 12 and 14 to 23. EEE off by default on lan10g | 1.14; T3: 1.21 | `3394f0ba6e`, `07818ef801`, `2f9cb5bef0`, `4e1a93b76d`, `7eed4445d2`, `14fe5a1233`, `73ae8f6fda`, `18ab502408` | 2,100, **over** | T1: reassembly check, the patched source is identical to release 11; the EEE default script with mocks. T3: see below |
+
+**1.22, after LAN works: move the switch support into `rtl_otto`.** Each PR writes one topic directly into the drivers of the `realtek` target and deletes the matching patches of 1.14. Release 11 shows the behaviour, not how to write it. The numbers are its patches; a **bold** one is in 1.14 and gets deleted, the others are never imported.
+
+| PR | Topic | Patches |
+|---|---|---|
+| 1.22a | SPI driver: board values from the DTS, an unexpected chip is an error, no raw SPI debug access | none |
+| 1.22b | Probe without the Realtek SoC, no L3 engine, counters over SPI | **02** |
+| 1.22c | CPU port over Ethernet, VLANs and PVIDs under both taggers | **03**, **04**, **13**, 20, 22, **90** |
+| 1.22d | SerDes and link: lane settings from the DTS, no hardware polling, lane repair | **01**, **07**, 08, **10** |
+| 1.22e | Buffers for ports slower than the CPU link, timestamping | 06, 11 |
+| 1.22f | Address table, multicast and traffic rules | 09, 14, 18, 19 |
+| 1.22g | STP and link-local frames | 15, 16, 17, 21 |
+| 1.22h | Storm control | 12 |
+| 1.22i | EEE, off by default on lan10g | 05, 23 |
+
+Rules for each of them:
+
+- Needs 1.21. Split it if it gets over 500 lines.
+- Switches with their own Realtek SoC keep their behaviour. T2: comment `/build realtek`, and KUnit tests.
+- T3: the LAN tests of 1.21 give the same result as before the PR, plus the part of the T3 below that belongs to the topic.
+- Sources in release 11: `3394f0ba6e`, `07818ef801`, `2f9cb5bef0`, `4e1a93b76d`, `7eed4445d2`, `14fe5a1233`, `73ae8f6fda`, `18ab502408`.
+
+At the end, the package only has the SPI driver and builds OpenWrt's files without patches, or with a few that only make them fit the `qualcommax` kernel. Then offer the changes to OpenWrt.
 
 **T3 for 1.22:** repeat the LAN test with no drops under load, and UDP from a 10G host to a 2.5G port. Address table is correct after replugging. LLDP arrives on the right port. LACP, multicast, tagged VLANs and the storm limit work. A deliberate loop is blocked, also for broadcasts from the router. EEE stays off after a reboot.
 
-- **Why 1.14 has only seven patches:** 01 to 04 are the SPI, tagging and VLAN base. Without 10 the SerDes code should not compile, because it uses types our kernel lacks. Without 07, ports show link after a power-on but pass no traffic. Without 13, a_guy saw the boot hang. The choice comes from reading the patches; the module builds and loads, but has not run with the switch yet. If a port fails in 1.21, move the missing patch forward, starting with 08.
-- **Between 1.21 and 1.22:** expect drops from 10G to slower ports, and do not create loops. LLDP and other link-local frames of the router do not leave a bridged port before patch 15 (from reading the code).
-- **Also between 1.21 and 1.22:** VLAN filtering that is turned on for a bridge that already has its ports does not work until its VLANs change. DSA sets its flag only after the driver's function, and patch 22 fixes that. Turn it on before adding the ports (from reading the code).
-- **Our patch 90** undoes a failed `tag_8021q` setup, which release 11 leaves half done. It must stay the last patch. It applies after all 23 (checked 2026-12-29).
-- **Check in 1.22:** on a bridge with VLAN filtering, the `rtl_otto-8021q` driver sends link-local frames without a tag for the port. Test LLDP and LACP there too.
-- **1.22 stays in stage 1.** After it, the switch module matches release 11, except for the differences below.
-- **Checked 2026-12-27:** the seven patches apply without the others. Adding the other 16 afterwards gives exactly the same source as a_guy's order, on release 11's `rtl_otto` files.
-- **Patches on the newer base (2026-12-29):** patch 16 fails in `otto_iso.c`, because OpenWrt changed the code around it, and 1.22 has to adapt it. The other 15 of 1.22 apply, but 09, 14 and 22 only with fuzz, so check where their changes end up.
-- **Differences to release 11 that the reassembly check of 1.22 must expect:**
-  - Three places in `otto_dsa.c`, `otto_l2.c` and `otto_qos.c`, listed in [#22](https://github.com/ZzEeKkAa/openwrt/pull/22).
-  - Patch 02: it also skips `otto_l3_devlink_register()`, which would crash without the L3 engine, and `otto_l3_external_quiesce()` is in `otto_l3tbl.c`, where OpenWrt moved the registers.
-  - The module contains the new files `otto_l3pie.c` and `otto_l3tbl.c`.
-  - Patch 90.
+- **Why 1.14 has only seven patches:** 01 to 04 are the SPI, tagging and VLAN base. Without 10 the SerDes code should not compile, because it uses types our kernel lacks. Without 07, ports show link after a power-on but pass no traffic. Without 13, a_guy saw the boot hang. The choice comes from reading the patches. The module builds and loads, but has not run with the switch yet. If a port fails in 1.21, import the missing patch, starting with 08.
+- **Until 1.22e and 1.22g:** expect drops from 10G to slower ports, and do not create loops. LLDP and other link-local frames of the router do not leave a bridged port before 1.22g (from reading the code).
+- **Until 1.22c:** VLAN filtering that is turned on for a bridge that already has its ports does not work until its VLANs change. DSA sets its flag only after the driver's function, and patch 22 fixes that. Turn it on before adding the ports (from reading the code).
+- **Our patch 90** undoes a failed `tag_8021q` setup, which release 11 leaves half done.
+- **Check in 1.22g:** on a bridge with VLAN filtering, the `rtl_otto-8021q` driver sends link-local frames without a tag for the port. Test LLDP and LACP there too.
+- **1.22 stays in stage 1.**
+- **Keep the results of 1.21:** the SerDes registers and test results are the reference for 1.22.
+- **Faults of the patches to avoid in 1.22,** found in the review of [#25](https://github.com/ZzEeKkAa/openwrt/pull/25). None should matter for 1.21 with our DTS and `rtl_otto-8021q`, from reading the code:
+  - 1.22a: the reset and chip select GPIOs are driven the wrong way round. A failed read of PHY data is returned as data. The check for the inline tag looks at the first DSA switch it finds, which is `qca_ppe`, and does not hold the lock until the register is written.
+  - 1.22a: the register map stays known to the kernel after the driver is unbound. **Do not unload the module or bind it again in 1.21**, reboot instead.
+  - 1.22b: the probe keeps a reference to every `fixed-link` node.
+  - 1.22c: a port without a PVID in a bridge with VLAN filtering takes tagged frames into the wrong VLAN. Patch 20 fixes that.
+  - 1.22d: the lane repair can power up a lane that was just switched off, and is stopped only after its settings are freed.
+- **Not limited to external switches yet:** many changes in the patches affect every switch, such as patch 03, which makes all ports of a VLAN untagged. That is fine in the copy, but not in `rtl_otto`.
 - **Check in 1.21:** a port that leaves a bridge with VLAN filtering still passes traffic. The KUnit test only covers its VLAN and PVID.
-- **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22 brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
-- **Raw SPI debug access** stays in the source, switched off at build time as in release 11.
+- **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22i brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
+- **Raw SPI debug access** is switched off at build time as in release 11, until 1.22a removes it.
 
-**Staying in sync with a_guy:**
-
-1. Keep the patch files and their numbers. Change a patch only where it does not fit our newer base, and list that in the PR. Gaps in the numbering are fine until 1.22.
-2. Our own fixes go into separate patches numbered from 90, and are offered to a_guy. The same goes for cleanup, such as unexplained register addresses and contradictory comments.
-3. The release stays pinned. Newer switch fixes are taken in their own PR.
-
-Getting SPI support into OpenWrt's own `rtl_otto` driver could remove most of these patches. Look at that once LAN works.
+**a_guy's release 11 is a reference, not a base.** The patches of 1.14 are only there to get LAN working, so do not improve them. Take later fixes of a_guy by behaviour, in the PR of their topic, and offer ours back.
 
 ### MoCA
 
