@@ -554,6 +554,7 @@ define Device/verizon_cr1000a
 	DEVICE_DTS_CONFIG := config@hk10
 	KERNEL_SIZE := 20480k
 	SOC := ipq8072
+	DEVICE_PACKAGES := kmod-rtl930x-dsa
 	IMAGES := sysupgrade.bin
 endef
 TARGET_DEVICES += verizon_cr1000a
