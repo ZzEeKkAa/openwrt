@@ -51,6 +51,8 @@ echo 'obj-$(CONFIG_KUNIT) += tag_rtl_otto_test.o' >> "$tree/net/dsa/Makefile"
 
 cp tests/kunit/aquantia_test.c "$tree/drivers/net/phy/aquantia/"
 echo '#include "aquantia_test.c"' >> "$tree/drivers/net/phy/aquantia/aquantia_main.c"
+cp tests/kunit/realtek_phy_test.c "$tree/drivers/net/phy/realtek/"
+echo '#include "realtek_phy_test.c"' >> "$tree/drivers/net/phy/realtek/realtek_main.c"
 
 # The switch module, built into the kernel. Its tests need functions that are
 # private to a file, so they become part of that file.

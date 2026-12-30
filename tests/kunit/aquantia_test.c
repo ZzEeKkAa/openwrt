@@ -3,6 +3,7 @@
  * this file to it, because the driver table is private.
  */
 #include <kunit/test.h>
+#include "../phylib-internal.h"
 
 /* The two registers with an autonegotiation bit for the side of the switch */
 struct aqr_test {
@@ -111,7 +112,33 @@ static void sgmii_autoneg_follows_phylink(struct kunit *test)
 	KUNIT_EXPECT_EQ(test, t->cfg_1g, VEND1_GLOBAL_CFG_SERDES_MODE_SGMII);
 }
 
+/* The device tree of the CR1000A turns EEE off for lan10g at every speed */
+static void eee_off_at_every_speed(struct kunit *test)
+{
+	static struct property props[] = {
+		{ .name = "eee-broken-1000t", .next = &props[1] },
+		{ .name = "eee-broken-2-5gt", .next = &props[2] },
+		{ .name = "eee-broken-5gt", .next = &props[3] },
+		{ .name = "eee-broken-10gt" },
+	};
+	struct aqr_test *t = aqr_test_new(test, PHY_INTERFACE_MODE_USXGMII);
+	struct device_node *node = kunit_kzalloc(test, sizeof(*node), GFP_KERNEL);
+	__ETHTOOL_DECLARE_LINK_MODE_MASK(expected) = {};
+
+	KUNIT_ASSERT_NOT_NULL(test, node);
+	node->properties = props;
+	t->phydev.mdio.dev.of_node = node;
+	linkmode_set_bit(ETHTOOL_LINK_MODE_1000baseT_Full_BIT, expected);
+	linkmode_set_bit(ETHTOOL_LINK_MODE_2500baseT_Full_BIT, expected);
+	linkmode_set_bit(ETHTOOL_LINK_MODE_5000baseT_Full_BIT, expected);
+	linkmode_set_bit(ETHTOOL_LINK_MODE_10000baseT_Full_BIT, expected);
+
+	of_set_phy_eee_broken(&t->phydev);
+	KUNIT_EXPECT_TRUE(test, linkmode_equal(expected, t->phydev.eee_disabled_modes));
+}
+
 static struct kunit_case aquantia_cases[] = {
+	KUNIT_CASE(eee_off_at_every_speed),
 	KUNIT_CASE(usxgmii_autoneg_stays_on),
 	KUNIT_CASE(usxgmii_autoneg_turned_on),
 	KUNIT_CASE(sgmii_autoneg_follows_phylink),
