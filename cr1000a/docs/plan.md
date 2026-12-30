@@ -10,8 +10,8 @@ Related: [hardware](hardware.md), [where the drivers come from](drivers.md).
 
 | Stage | Result |
 |---|---|
-| 1 | An image that boots from U-Boot and by kexec, with all Ethernet ports and MoCA working. All kernel changes, including the idle NSS side, are in this stage |
-| 2 | Wi-Fi, then NSS offload with open firmware, installed as packages on the stage 1 kernel |
+| 1 | An image that boots from U-Boot and by kexec, with the WAN and all LAN ports working, NAT between them in hardware, and a router that shuts down before it overheats. No Wi-Fi, NSS or MoCA |
+| 2 | Wi-Fi, then NSS offload with open firmware, in a new image with its own kernel |
 | 3 | A second image with Qualcomm's closed NSS firmware, to compare both |
 | 4 | Stable OpenWrt 25.12. **Unlikely:** it has kernel 6.12 and older Ethernet drivers, so it would be a partial second port |
 
@@ -65,19 +65,21 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 
 | Track | Order |
 |---|---|
-| Board | 1.05, 1.50 and 1.53 in any order |
+| Board | 1.05, 1.50, 1.53 and 1.56 in any order |
+| Temperature | 1.51 → 1.60 → 1.61 |
+| LAN offload | 1.57 → 1.58 → 1.59; 1.52 |
 | Switch | 1.22a to 1.22i, mostly in any order |
-| MoCA | 1.27, then 1.28 |
-| NSS core | 1.31, then 1.32 and 1.35 |
-| Ethernet hooks | 1.36 → 1.37 → 1.38; 1.39; 1.40 |
-| PPE offload | 1.41 → … → 1.49, strictly in order (one file) |
-| Wi-Fi fixes | 2.02, 2.04, 2.05 in any order; 2.03 → 2.06 |
-| NSS definitions and tools | 2.07 → 2.08; 2.15 |
+| Wi-Fi fixes (stage 2) | 2.02, 2.04, 2.05, 2.20 in any order; 2.03 → 2.06 |
+| NSS core (stage 2) | 1.31, then 1.32 and 1.35 |
+| NSS Ethernet hooks (stage 2) | 1.36 → 1.37 → 1.38; 1.39; 1.40 |
+| NSS PPE offload (stage 2) | 1.41 → … → 1.49, strictly in order (one file) |
+| NSS definitions and tools (stage 2) | 2.07 → 2.08; 2.15 |
 
-The longest chain starts with 1.36 and 1.39 (final kernel), so start those early. Independent PRs may still conflict in the board
-DTS and the kernel config.
+**Next: 1.51 and 1.60**, then 1.57. Independent PRs may still conflict in the board
+DTS and the kernel config. PRs that moved to another stage keep their number, so
+some 1.xx are now in stage 2 or later.
 
-## Stage 1: all Ethernet works, kernel is final
+## Stage 1: WAN and LAN, cool and offloaded
 
 ### Base
 
@@ -136,54 +138,62 @@ At the end, the package only has the SPI driver and builds OpenWrt's files witho
 
 **a_guy's release 11 is a reference, not a base.** The patches of 1.14 are only there to get LAN working, so do not improve them. Take later fixes of a_guy by behaviour, in the PR of their topic, and offer ours back.
 
-### MoCA
+### Temperature
+
+The kernel already powers the router off when one of the 12 SoC sensors reaches 110 °C, from OpenWrt's DTS. Missing are the other hot chips, an earlier reaction, and a fallback if the shutdown hangs.
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
-| 1.27 | Kernel support: MAC from U-Boot environment. The driver no longer needs the PHY label patch 0941 | 1.01 | `ece86823e8` | 35 | T2: KUnit on MAC parsing, including bad input |
-| 1.28 | Driver feed at `7d898266c7`, firmware, DTS with the PHY ID, **MoCA on** | 1.27 | `9138eb1486`, `fb8cdf903f`, `85b91bcf71` | 60 | T1: feed pinned to a fixed commit, settings match stock `/etc/clink/`. T3: link up, traffic both ways, also after a kexec; the chip leaves the coax about 10 seconds after the port goes down |
+| 1.51 | Sensors: PMIC ADC and temperature alarm, drivers and DTS nodes. Measure every sensor idle and under load, those of the Ethernet PHYs too | 1.02 | `b04a36a348`, `fb8cdf903f` | 100 | T3: every sensor gives a plausible value, the values go into `hardware.md` |
+| 1.60 | SoC: slow down the CPU at 95 °C, shut down at 105 °C. Forced power-off if the normal shutdown hangs | 1.51 | new | 80 | T1: DTS check, every zone has a critical trip below 110 °C. T3: a test DTS with low limits slows down and then shuts down, also with a blocked shutdown; the router stays off |
+| 1.61 | The same for the PMIC, the four Ethernet PHYs and the RTL9303, with `kmod-rtl930x-thermal` | 1.21, 1.60 | `fb8cdf903f`, `3394f0ba6e`, new | 150 | T1: DTS check. T3: as in 1.60 for each chip; no false shutdown over 24 hours, a restart and replugged cables |
 
-**After 1.28 every Ethernet port works.**
+**Notes for 1.51, 1.60 and 1.61:**
 
-### NSS kernel side, idle
+- **The limits are a proposal** until 1.51 has measured the normal temperatures. For comparison: stock logs a warning at 99 °C and restarts at 110 °C (`arc_hwmon` of 3.6.0.2). a_guy slows the radios and NSS core down at 100 and 105 °C and restarts at 110 °C.
+- **Shut down, not restart.** a_guy sets `hw_protection=reboot`, so a router that is still too hot starts again. With a shutdown somebody must unplug it. Not known yet: whether power-off works on this board, or whether the watchdog or PMIC starts it again.
+- **The forced power-off is off today:** `CONFIG_THERMAL_EMERGENCY_POWEROFF_DELAY_MS` is 0, so a hanging shutdown leaves a hot router running. The option is for the whole target, so check that the delay suits other boards.
+- **A wrong reading must not shut the router down.** The Aquantia driver returns the register without checking that it is valid, and an AQR113C can return invalid data after its reset. 1.61 has to reject such values first.
+- The PHY drivers can register thermal zones themselves (`HWMON_C_REGISTER_TZ`), so the DTS probably only needs the zones and limits (from reading the code). Take each limit from the chip's own warning value.
+- If a 10G PHY gets close to its limit in normal use, move `phy-thermal` from "Later" to here. It lowers the link speed of a hot port.
+
+### LAN offload
+
+**Possible without the NSS.** OpenWrt's `qca_ppe` already does NAT in hardware, but only for its own ports. It does not recognize lan1, lan2 and lan10g behind the RTL9303, so their traffic to the internet goes through the CPU. Release 11 adds that lookup in the same commit as the NSS hooks, but it does not need them (from reading the code).
+
+Traffic between LAN ports of one bridge should already stay inside the RTL9303. Expected, not measured: 1.57 checks it.
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
-| 1.31 | NSS core driver: binding, headers, documentation | 1.01 | `19a705c815`, `e5e52c8109` | 285 | T1: `dt_binding_check` |
-| 1.32 | NSS core driver, whole file | 1.31 | `19a705c815` | 895, **over** | T1: reassembly check. T2: KUnit, bad firmware and out-of-range addresses are rejected |
-| 1.35 | NSS DTS nodes and 48 MB memory reservation | 1.02, 1.31; T3: 1.32 | `e5e52c8109`, `fb8cdf903f` | 260 | T1: no overlap with Verizon's protected memory. T3: core reads `offline` |
-| 1.36 | EDMA: receive buffer changes | 1.01 | `73f88dcf0b` | 230 | T3: repeat the WAN and LAN tests |
-| 1.37 | EDMA: reserve and steer rings for the NSS | 1.36 | `73f88dcf0b` | 300 | T2: KUnit, reserve and release leave no ring behind |
-| 1.38 | EDMA: start, stop and state of those rings | 1.37 | `73f88dcf0b` | 300 | T1: reassembly check |
-| 1.39 | PPE: access rules | 1.01 | `73f88dcf0b`, `c2a85d77b6` | 195 | T2: KUnit on rule encoding |
-| 1.40 | PPE: queues, scheduler, debug output | 1.01 | `73f88dcf0b` | 220 | T3: repeat the WAN and LAN tests |
-| 1.41 | PPE offload: NSS flow set and shared headers | 1.37, 1.39 | `73f88dcf0b`, `6d3b74eb8a`, `e5e52c8109` | 285 | T2: KUnit on flow entries |
-| 1.42 | PPE offload: downlink steering | 1.41 | `73f88dcf0b`, `c2a85d77b6` | 230 | T2: builds |
-| 1.43 | PPE offload: find the LAN port behind the RTL9303 | 1.42 | `73f88dcf0b`, 0960 | 400 | T2: KUnit on port lookup. T3: hardware NAT works for lan1 |
-| 1.44 | PPE offload: remaining flow table hooks | 1.43 | `73f88dcf0b` | 350 | T3: repeat the NAT test |
-| 1.45 | PPE offload: bridges with VLANs | 1.44 | `73f88dcf0b` | 160 | T3: NAT from a tagged LAN |
-| 1.46 | PPE offload: roaming clients | 1.45 | `73f88dcf0b` | 230 | T2: builds |
-| 1.47 | PPE offload: LAN to Wi-Fi in one bridge | 1.46 | `73f88dcf0b`, `c2a85d77b6` | 480 | T2: KUnit on the table hash |
-| 1.48 | PPE offload: Wi-Fi to LAN in one bridge. Close to the limit: move the last fix to its own PR if it grows | 1.47 | `73f88dcf0b`, `ac730cffcd`, `c147960c5c` | 495 | T2: KUnit on entry ageing |
-| 1.49 | PPE offload: connection point for the Wi-Fi driver | 1.48 | `73f88dcf0b` | 395 | T1: reassembly check. T3: repeat all Ethernet and NAT tests, nothing changed |
+| 1.57 | PPE offload: find LAN ports behind the RTL9303, with the switch's VLAN tag in both directions and the MAC address of the bridge | 1.21 | `73f88dcf0b`, only this part | 300 | T2: KUnit on port and tag lookup. T3: NAT for each LAN port, IPv4 and IPv6, both directions, with speed and CPU load before and after |
+| 1.58 | PPE offload: bridges with VLAN filtering, and a LAN port outside the bridge | 1.57 | `73f88dcf0b`, only this part | 120 | T2: KUnit. T3: NAT from a tagged LAN, and with the WAN moved to lan1 |
+| 1.52 | Software fast path respects a smaller MTU | 1.01 | `5676e46702` | 51 | T3: transfer through a link with a smaller MTU |
+| 1.59 | **Offload on** by default, set only once, so that the user's choice survives an upgrade | 1.52, 1.58 | `fb8cdf903f`, `f27a89326b` | 40 | T1: script with mocks. T3: on after a first start; off stays off after an upgrade. Repeat all WAN and LAN tests |
 
-**Number clash:** OpenWrt now uses the last VSI, 31, for `PPE_VSI_NO_VLAN` in `qca_ppe.h`. Release 11 uses the same one for `PPE_WIFI_L3_IF`, which therefore needs another number here.
+**Notes for 1.57 to 1.59:**
 
-The Wi-Fi parts of 1.41 to 1.49 can only be tested for real in stage 2. A bug found there means a new image.
+- **Leave the NSS and Wi-Fi code out.** 1.43 and 1.45 add it in stage 2. Patch 0960 is only for Wi-Fi flows.
+- **1.22c and 1.22e affect this.** 1.22c changes the VLAN tags that 1.57 looks up, so repeat the NAT test there. Without the CPU as a brake, more drops from 10G to 2.5G ports are likely until 1.22e, so 1.59 should wait for it if 1.57 shows them.
+- Shaped traffic (SQM) needs its own check in 1.59: it must not bypass the shaper.
 
 ### Remaining kernel changes and final config
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
 | 1.50 | Crash log kept across a reboot, watchdog panic | 1.02 | `4eed3b4994`, `0f63b06347`, `fb8cdf903f` | 120 | T1: log memory overlaps nothing. T3: a forced crash leaves a log |
-| 1.51 | Sensors and thermal zones | 1.35, 1.53 | `b04a36a348`, `fb8cdf903f` | 210 | T3: every sensor gives a plausible value |
-| 1.52 | Respect a smaller MTU on offloaded flows | 1.01 | `5676e46702` | 51 | T3: transfer through a link with a smaller MTU |
 | 1.53 | Wi-Fi and PCIe DTS nodes. Use GPIO 58 as the PCIe reset, as in Verizon's DTS and stock 3.6.0.2. a_guy uses GPIO 61 and calls 58 the LED supply, but the LED stayed lit with 58 low for 5 seconds (router, 2026-12-28). Still to test: that 58 resets the 6 GHz radio | 1.02 | `fb8cdf903f` | 45 | T1: DTS check. T3: PCIe device visible |
-| 1.54 | Final config: all stage 2 modules selected, hardware crypto | 1.05, 1.06, 1.22, 1.28, 1.29, 1.32, 1.38, 1.40, 1.49, 1.50, 1.51, 1.52 | `fb8cdf903f`, new | 100 | T1: records the kernel ID, `/dev/mem` off. T3: a stage 2 module loads |
+| 1.56 | eMMC supply: find out whether the DTS must describe one, and add it only then. See the notes below | 1.21 | new | 10 | T1: DTS check. T3: start after a power cut, eMMC stays in HS400, large write and read back without errors after `l11: disabling` |
+| 1.54 | Final config of stage 1: package list, hardware crypto | 1.05, 1.22, 1.50, 1.53, 1.56, 1.59, 1.61 | `fb8cdf903f`, new | 100 | T1: `/dev/mem` off. T3: repeat all stage 1 tests on this image, 24 hours under load without errors and below the limits of 1.60 |
+
+**Notes for 1.56:**
+
+- Linux switches the regulator `l11` off about 32 seconds after the start, because nothing in our DTS uses it. OpenWrt's DTS for other boards, such as the 301w, names it as `vqmmc-supply` of the eMMC.
+- It is probably not the eMMC supply here. Verizon's `ipq8074.dtsi` uses `ldo11` only for the SD card controller, which is off, and gives the eMMC no supply. `l11` read 2.944 V, while the eMMC signals at 1.8 V. With `l11` off, the eMMC stayed in HS400 and 20 MB read back correctly (router, 2026-12-29).
+- **Do not copy `vqmmc-supply = <&l11>` without a reason.** If the tests pass with `l11` off, close 1.56 without a change. Still open: whether anything else on the board uses `l11`.
 
 ## Stage 2: Wi-Fi, then NSS offload
 
-Everything here is a module, script or firmware. Each PR also checks that the kernel ID still matches the one recorded in 1.54.
+Stage 2 may change the kernel, so it always comes as a complete image. Packages from it do not install on a stage 1 image.
 
 ### Wi-Fi
 
@@ -195,12 +205,41 @@ Everything here is a module, script or firmware. Each PR also checks that the ke
 | 2.04 | Firmware restart fixes: 979, 981, 982 | 1.01; T3: 2.01 | `24d8e02ec0`, `b4ec62db68` | 78 | T3: forced firmware crash, clients reconnect |
 | 2.05 | Quiet the hardware before a restart: 980, without its NSS part | 1.01; T3: 2.01 | `645494590e`, `ee45239cff` | 95 | T3: repeated firmware crashes, router stays up |
 | 2.06 | Receive buffer guards and monitor ring fixes: 961, 965, 966. **Required by NSS offload** | 2.03; T3: 2.01 | `24d8e02ec0`, `1c01c2859f` | 453 | T3: repeat the traffic test |
+| 2.20 | Slow down hot radios: 977, 978 and their thermal zones. **Without it, hot radios only stop at the shutdown of 1.60** | 1.60, 2.01 | `24d8e02ec0`, `fb8cdf903f` | 350 | T3: a test DTS with low limits lowers the transmit time and restores it; no shutdown under full Wi-Fi load |
 
-**After 2.05 the router is usable without offload.**
+**After 2.05 and 2.20 the router is usable without Wi-Fi offload.**
 
 ### NSS offload, open version
 
+The kernel side and the offload are **one group, tested together**: the kernel side does nothing without the firmware and driver that use it. The PRs stay small and switched off until 2.18. Until then, T3 only shows that WAN, LAN and Wi-Fi still work. If the offload shows a bug in the kernel side, fix it there.
+
 NSS files are imported whole and must match release 11. Their origin is described in [drivers.md](drivers.md).
+
+#### Kernel side
+
+| PR | Contents | Needs | Source | Lines | Tests |
+|---|---|---|---|---|---|
+| 1.31 | NSS core driver: binding, headers, documentation | 1.01 | `19a705c815`, `e5e52c8109` | 285 | T1: `dt_binding_check` |
+| 1.32 | NSS core driver, whole file | 1.31 | `19a705c815` | 895, **over** | T1: reassembly check. T2: KUnit, bad firmware and out-of-range addresses are rejected |
+| 1.35 | NSS DTS nodes with their thermal zones, and 48 MB memory reservation | 1.02, 1.31; T3: 1.32 | `e5e52c8109`, `fb8cdf903f` | 260 | T1: no overlap with Verizon's protected memory. T3: core reads `offline` |
+| 1.36 | EDMA: receive buffer changes | 1.01 | `73f88dcf0b` | 230 | T3: repeat the WAN and LAN tests |
+| 1.37 | EDMA: reserve and steer rings for the NSS | 1.36 | `73f88dcf0b` | 300 | T2: KUnit, reserve and release leave no ring behind |
+| 1.38 | EDMA: start, stop and state of those rings | 1.37 | `73f88dcf0b` | 300 | T1: reassembly check |
+| 1.39 | PPE: access rules | 1.01 | `73f88dcf0b`, `c2a85d77b6` | 195 | T2: KUnit on rule encoding |
+| 1.40 | PPE: queues, scheduler, debug output | 1.01 | `73f88dcf0b` | 220 | T3: repeat the WAN and LAN tests |
+| 1.41 | PPE offload: NSS flow set and shared headers | 1.37, 1.39 | `73f88dcf0b`, `6d3b74eb8a`, `e5e52c8109` | 285 | T2: KUnit on flow entries |
+| 1.42 | PPE offload: downlink steering | 1.41 | `73f88dcf0b`, `c2a85d77b6` | 230 | T2: builds |
+| 1.43 | PPE offload: Wi-Fi side of the port lookup. The LAN side is in 1.57 | 1.42, 1.57 | `73f88dcf0b`, 0960 | 250 | T2: KUnit on port lookup. T3: repeat the NAT test |
+| 1.44 | PPE offload: remaining flow table hooks | 1.43 | `73f88dcf0b` | 350 | T3: repeat the NAT test |
+| 1.45 | PPE offload: Wi-Fi in bridges with VLANs. The LAN side is in 1.58 | 1.44, 1.58 | `73f88dcf0b` | 100 | T2: builds |
+| 1.46 | PPE offload: roaming clients | 1.45 | `73f88dcf0b` | 230 | T2: builds |
+| 1.47 | PPE offload: LAN to Wi-Fi in one bridge | 1.46 | `73f88dcf0b`, `c2a85d77b6` | 480 | T2: KUnit on the table hash |
+| 1.48 | PPE offload: Wi-Fi to LAN in one bridge. Close to the limit: move the last fix to its own PR if it grows | 1.47 | `73f88dcf0b`, `ac730cffcd`, `c147960c5c` | 495 | T2: KUnit on entry ageing |
+| 1.49 | PPE offload: connection point for the Wi-Fi driver | 1.48 | `73f88dcf0b` | 395 | T1: reassembly check. T3: repeat all Ethernet and NAT tests, nothing changed |
+
+**Number clash:** OpenWrt now uses the last VSI, 31, for `PPE_VSI_NO_VLAN` in `qca_ppe.h`. Release 11 uses the same one for `PPE_WIFI_L3_IF`, which therefore needs another number here.
+
+#### Firmware, Wi-Fi side and driver
 
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
@@ -220,7 +259,7 @@ NSS files are imported whole and must match release 11. Their origin is describe
 
 ## Stage 3: the Qualcomm firmware version
 
-A second image, `nss-qcom`, from the same tree. It shares stage 1 and basic Wi-Fi with the open version. Source: [openwrt-ppe-nss](https://github.com/JuliusBairaktaris/openwrt-ppe-nss), branch `ppe-nss-6.18-20261205`.
+A second image, `nss-qcom`, from the same tree. It changes the same built-in Ethernet code as the open version, so it has its own kernel. It shares stage 1 and basic Wi-Fi with the open version. Source: [openwrt-ppe-nss](https://github.com/JuliusBairaktaris/openwrt-ppe-nss), branch `ppe-nss-6.18-20261205`.
 
 | PR | Contents | Needs | Lines | Tests |
 |---|---|---|---|---|
@@ -234,25 +273,25 @@ A second image, `nss-qcom`, from the same tree. It shares stage 1 and basic Wi-F
 
 **Test LAN traffic early.** Nobody has run Qualcomm's firmware behind an RTL9303, and it may not understand the switch's tagged frames.
 
-## Keeping the stage 1 kernel for stage 2
-
-* Packages install only on the exact kernel ID, a hash of all kernel options set to
-  `y` or `m`. Selecting a module later can change it. That is why 1.54 selects all
-  stage 2 modules up front, and each stage 2 PR checks the ID.
-* Must be in stage 1, because it is built in or part of the DTS: the PPE and EDMA
-  hooks, the NSS core driver, its 48 MB memory reservation and all DTS nodes.
-* `nss-qcom` changes the same built-in Ethernet code, so it has its own kernel.
-
-## Later, after stage 2
+## Later
 
 | Topic | Contents |
 |---|---|
 | Network | `fc65a989c8` stops duplicate multicast on Wi-Fi; IGMP snooping default |
-| Thermal control | ath11k patches 977 and 978 and the `phy-thermal` scripts. **Until then nothing slows down hot radios**, so watch temperatures in stage 2 |
-| MoCA web page | `luci-app-moca` |
+| Temperature | `phy-thermal`, which lowers the link speed of a hot Ethernet port, and a page with temperatures in LuCI |
+| MoCA web page | `luci-app-moca`, after 1.28 |
 | Front LED | `27f3dcdb16` (`kmod-leds-fan5646`), `kmod-leds-lp5562`, `01_leds`. The DTS nodes exist since 1.06 |
 | PHY extras, needs a new image | EEE control, cable test, jack LEDs (dark on lan1 and lan2 until then): the rest of `bda9f70440`, `dc4cd78e9d`, `fd07cb28d3`, `5b68f8dbdd`, `e5ecaf2c66`, `fa859b9bae` |
 
 **Left out on purpose:** a_guy's `99-cr1000a-storage`, which reformats the stock
 `data` partition and so resets the stock firmware, and the scripts that only
 migrate settings from older a_guy releases.
+
+### MoCA
+
+| PR | Contents | Needs | Source | Lines | Tests |
+|---|---|---|---|---|---|
+| 1.27 | Kernel support: MAC from U-Boot environment. The driver no longer needs the PHY label patch 0941 | 1.01 | `ece86823e8` | 35 | T2: KUnit on MAC parsing, including bad input |
+| 1.28 | Driver feed at `7d898266c7`, firmware, DTS with the PHY ID, **MoCA on** | 1.27 | `9138eb1486`, `fb8cdf903f`, `85b91bcf71` | 60 | T1: feed pinned to a fixed commit, settings match stock `/etc/clink/`. T3: link up, traffic both ways, also after a kexec; the chip leaves the coax about 10 seconds after the port goes down |
+
+After 1.28 every Ethernet port works.
