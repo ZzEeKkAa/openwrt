@@ -24,6 +24,54 @@ value = [
   { node = "&wan", property = "phy-mode", value = "usxgmii" },
   { node = "&wan", property = "managed", value = "in-band-status" },
 
+  # The RTL9303 switch: ports, PHY addresses and SerDes lanes of Realtek's board
+  # profile RTL9303_8XGE in the stock firmware. MoCA (port 25, lane 7) comes later.
+  { node = "&blsp1_spi5", property = "reg", value = [0x78b9000, 0x600] },
+  { node = "&blsp1_spi5", property = "status", value = "okay" },
+  { node = "&blsp1_spi5", property = "pinctrl-0", value = ["&spi_pins"] },
+  { node = "/soc@0/spi@78b9000/spi@0", property = "spi-max-frequency", value = [12000000] },
+  { node = "&rtl9303", property = "dsa,member", value = [1, 0] },
+  { node = "&uniphy1", property = "status", value = "okay" },
+  { node = "&lan", property = "reg", value = [5] },
+  { node = "&lan", property = "phy-mode", value = "10gbase-r" },
+  { node = "&lan", property = "pcs-handle", value = ["&uniphy1", 0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "reg", value = [8] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "label", value = "lan10g" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "phy-handle", value = ["&aqr_lan10g"] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "phy-mode", value = "usxgmii" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "pcs-handle", value = ["&serdes3", 0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "reg", value = [20] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "label", value = "lan1" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "phy-handle", value = ["&rtl8221b_lan1"] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "phy-mode", value = "sgmii" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "pcs-handle", value = ["&serdes5", 0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "reg", value = [24] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "label", value = "lan2" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "phy-handle", value = ["&rtl8221b_lan2"] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "phy-mode", value = "sgmii" },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "pcs-handle", value = ["&serdes6", 0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@27", property = "ethernet", value = ["&lan"] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@27", property = "pcs-handle", value = ["&serdes9", 0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@0", property = "reg", value = [0] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@0/ethernet-phy@7", property = "reg", value = [7] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@1", property = "reg", value = [1] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@1/ethernet-phy@3", property = "reg", value = [3] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@2", property = "reg", value = [2] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/mdio-controller/mdio-bus@2/ethernet-phy@0", property = "reg", value = [0] },
+  { node = "&serdes3", property = "reg", value = [3] },
+  { node = "&serdes5", property = "reg", value = [5] },
+  { node = "&serdes6", property = "reg", value = [6] },
+  { node = "&serdes9", property = "reg", value = [9] },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@8", property = "realtek,no-hw-polling", value = true },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@20", property = "realtek,no-hw-polling", value = true },
+  { node = "/soc@0/spi@78b9000/spi@0/switch@0/ethernet-ports/port@24", property = "realtek,no-hw-polling", value = true },
+  { node = "&serdes9", property = "realtek,sds-regs-override", value = [2, 0, 0x2040, 0x2000] },
+  # EEE stays off on lan10g until the PHY driver supports it there
+  { node = "&aqr_lan10g", property = "eee-broken-1000t", value = true },
+  { node = "&aqr_lan10g", property = "eee-broken-2-5gt", value = true },
+  { node = "&aqr_lan10g", property = "eee-broken-5gt", value = true },
+  { node = "&aqr_lan10g", property = "eee-broken-10gt", value = true },
+
   # The front LED: LP5562 at I2C address 0x30 for red, green and blue. The pin of
   # the white part is from drivers/leds/leds-fan5646.c.
   { node = "&blsp1_i2c3", property = "reg", value = [0x78b7000, 0x600] },
@@ -39,7 +87,6 @@ value = [
   { node = "&led_status_white", property = "gpios", value = ["&tlmm", 29, 0] },
 
   # Off until their pull requests
-  { node = "&uniphy1", property = "status", value = "disabled" },
   { node = "&wifi", property = "status", value = "disabled" },
 ]
 

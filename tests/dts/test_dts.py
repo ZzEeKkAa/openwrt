@@ -17,6 +17,7 @@ GOOD = """
 	compatible = "test,board", "qcom,ipq8074";
 	keys {
 		compatible = "gpio-keys";
+		autorepeat;
 		reset: button { gpios = <&tlmm 42 GPIO_ACTIVE_LOW>; };
 	};
 };
@@ -26,6 +27,7 @@ EXPECTED = tomllib.loads("""
 value = [
   { node = "/", property = "model", value = "Test board" },
   { node = "&reset", property = "gpios", value = ["&tlmm", 42, 1] },
+  { node = "/keys", property = "autorepeat", value = true },
   { node = "&qfprom", property = "reg", value = [0xa4000, 0x250] },
 ]
 count = [{ node = "&qfprom", children = 19 }]
@@ -68,6 +70,8 @@ class DeviceTree(unittest.TestCase):
         self.assertRegex(self.errors(source=GOOD.replace("42", "44")), "gpios is")
         self.assertRegex(self.errors(source=GOOD.replace("reset:", "")),
                          "&reset: no such node")
+        self.assertRegex(self.errors(source=GOOD.replace("autorepeat;", "")),
+                         "autorepeat is False, expected True")
 
     def test_memory(self):
         self.assertRegex(self.errors("""/ { reserved-memory {

@@ -11,6 +11,7 @@ board_name() { echo "$BOARD"; }
 board_config_update() { :; }
 board_config_flush() { :; }
 mmc_get_mac_ascii() { [ "$1 $2" = "0:APPSBLENV baseMAC" ] && echo "$MAC"; }
+macaddr_add() { [ "$1 $2" = "02:00:00:00:00:01 1" ] && echo 02:00:00:00:00:02; }
 for f in interface_lan interfaces_lan_wan interface_macaddr label_macaddr; do
 	eval "ucidef_set_$f() { echo $f \"\$@\"; }"
 done
@@ -27,14 +28,15 @@ def run(board, mac=""):
 
 
 class Cr1000a(unittest.TestCase):
-    def test_wan_jack_is_the_lan(self):
+    def test_label_address_is_on_the_wan(self):
         self.assertEqual(run("verizon,cr1000a", "02:00:00:00:00:01"), [
-            "interface_lan wan",
-            "interface_macaddr lan 02:00:00:00:00:01",
+            "interfaces_lan_wan lan1 lan2 lan10g wan",
+            "interface_macaddr lan 02:00:00:00:00:02",
+            "interface_macaddr wan 02:00:00:00:00:01",
             "label_macaddr 02:00:00:00:00:01"])
 
     def test_missing_mac_keeps_the_interface(self):
-        self.assertEqual(run("verizon,cr1000a"), ["interface_lan wan"])
+        self.assertEqual(run("verizon,cr1000a"), ["interfaces_lan_wan lan1 lan2 lan10g wan"])
 
     def test_other_boards_are_unchanged(self):
         self.assertEqual(run("qnap,301w"),

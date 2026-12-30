@@ -9,7 +9,7 @@ memory regions do not overlap. EXPECTED.toml may contain:
   [[value]]        # a property has exactly this value
   node = "&label"  # or "/full/path"
   property = "gpios"
-  value = ["&tlmm", 42, 1]  # or a string
+  value = ["&tlmm", 42, 1]  # or a string, or true if it only has to exist
 
   [[count]]        # a node has this many children
   node = "&qfprom"
@@ -127,7 +127,9 @@ def check(nodes, expected):
         node, name, value = find(item["node"]), item["property"], item["value"]
         if not node:
             continue
-        if isinstance(value, str):
+        if isinstance(value, bool):
+            actual = name in node.props
+        elif isinstance(value, str):
             actual = node.props.get(name, b"").rstrip(b"\0").decode(errors="replace")
         else:
             targets = [find(v) if isinstance(v, str) else v for v in value]
