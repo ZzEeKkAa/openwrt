@@ -35,6 +35,7 @@ Release 11 is a branch without a tag. Check it for fixes before each import.
 | 1.02a, 1.02b | [#8](https://github.com/ZzEeKkAa/openwrt/pull/8), [#9](https://github.com/ZzEeKkAa/openwrt/pull/9): image build in CI, compiler cache |
 | 1.06 | [#15](https://github.com/ZzEeKkAa/openwrt/pull/15): front LED in the device tree |
 | 1.07, 1.09 | [#10](https://github.com/ZzEeKkAa/openwrt/pull/10): WAN port and full-size frames; the jack is the LAN until 1.21 |
+| 1.08 | [#26](https://github.com/ZzEeKkAa/openwrt/pull/26): AQR113C keeps the USXGMII negotiation on, for lan10g (0927). 0924 is not needed, OpenWrt's driver already does the same. 0926 moved to 1.22i |
 | 1.10, 1.11 | [#22](https://github.com/ZzEeKkAa/openwrt/pull/22), [#23](https://github.com/ZzEeKkAa/openwrt/pull/23): `rtl_otto` fixes for a switch behind another SoC, both tag drivers (off) |
 | 1.14 | [#25](https://github.com/ZzEeKkAa/openwrt/pull/25): switch module `kmod-rtl930x-spi` with patches 01, 02, 03, 04, 07, 10 and 13 of release 11 and our patch 90. Not in the image or the DTS yet. **Temporary**, until 1.22 |
 | 1.29, 1.30, 1.30a | [#12](https://github.com/ZzEeKkAa/openwrt/pull/12), [#13](https://github.com/ZzEeKkAa/openwrt/pull/13), [#17](https://github.com/ZzEeKkAa/openwrt/pull/17): kexec, start from RAM, kept settings |
@@ -64,7 +65,7 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 | Track | Order |
 |---|---|
 | Board | 1.05, 1.50 and 1.53 in any order |
-| Switch | 1.08, then 1.21, **LAN works**. Then 1.22a to 1.22i, mostly in any order |
+| Switch | 1.21, **LAN works**. Then 1.22a to 1.22i, mostly in any order |
 | MoCA | 1.27, then 1.28 (needs 1.21) |
 | NSS core | 1.31, then 1.32 and 1.35 |
 | Ethernet hooks | 1.36 → 1.37 → 1.38; 1.39; 1.40 |
@@ -72,7 +73,7 @@ the switch PRs, 1.33 and 1.34 into 1.32.
 | Wi-Fi fixes | 2.02, 2.04, 2.05 in any order; 2.03 → 2.06 |
 | NSS definitions and tools | 2.07 → 2.08; 2.15 |
 
-The longest chains start with 1.08 (LAN) and with 1.36 and 1.39 (final
+The longest chains start with 1.21 (LAN) and with 1.36 and 1.39 (final
 kernel), so start those early. Independent PRs may still conflict in the board
 DTS and the kernel config.
 
@@ -83,12 +84,6 @@ DTS and the kernel config.
 | PR | Contents | Needs | Source | Lines | Tests |
 |---|---|---|---|---|---|
 | 1.05 | USB, with GPIO 33 as the 5 V supply switch. Verizon's DTS calls that pin `usb_mux_sel`, so its purpose is unconfirmed | 1.02 | `fb8cdf903f`, `f79f844157` | 100 | T1: DTS check. T3: USB stick detected; check what GPIO 33 does by switching it off |
-
-### WAN
-
-| PR | Contents | Needs | Source | Lines | Tests |
-|---|---|---|---|---|---|
-| 1.08 | AQR113C fixes 0924, 0926, 0927, for lan10g only. WAN does not need them: Linux turns on the negotiation itself, and the driver turns EEE off. Check whether 0927 alone is enough | 1.01 | `bda9f70440` (part) | 190 | T1: patches apply without 0919 |
 
 ### LAN switch
 
@@ -108,7 +103,7 @@ DTS and the kernel config.
 | 1.22f | Address table, multicast and traffic rules | 09, 14, 18, 19 |
 | 1.22g | STP and link-local frames | 15, 16, 17, 21 |
 | 1.22h | Storm control | 12 |
-| 1.22i | EEE, off by default on lan10g | 05, 23 |
+| 1.22i | EEE, off by default on lan10g, with the AQR113C fix 0926 of `bda9f70440` | 05, 23 |
 
 Rules for each of them:
 
@@ -137,6 +132,8 @@ At the end, the package only has the SPI driver and builds OpenWrt's files witho
 - **Not limited to external switches yet:** many changes in the patches affect every switch, such as patch 03, which makes all ports of a VLAN untagged. That is fine in the copy, but not in `rtl_otto`.
 - **Check in 1.21:** a port that leaves a bridge with VLAN filtering still passes traffic. The KUnit test only covers its VLAN and PVID.
 - **EEE on lan10g:** a_guy lost 24% of UDP packets from a 10G host to a 2.5G port with EEE on, and none with it off. Patch 05 turns EEE on by default, and "off" only survives a boot with patch 23, so 1.22i brings both together with the "off" default. OpenWrt's own netifd has the `eee` option.
+- **EEE stays off on lan10g until 1.22i, so do not turn it on there:** without 0926, a_guy's port received nothing once EEE was negotiated. The WAN PHY, also an AQR113C, starts with EEE off (router, 2026-12-29), and Linux keeps that. Check in 1.21 that lan10g does the same.
+- **No `managed = "in-band-status"` for lan10g in 1.21:** with `realtek,no-hw-polling`, phylink would wait for a link that the switch only reports after phylink has forced it (from reading the code). 0927 is meant to make the port work without it; 1.21 is the first test on our build.
 - **Raw SPI debug access** is switched off at build time as in release 11, until 1.22a removes it.
 
 **a_guy's release 11 is a reference, not a base.** The patches of 1.14 are only there to get LAN working, so do not improve them. Take later fixes of a_guy by behaviour, in the PR of their topic, and offer ours back.
