@@ -26,10 +26,9 @@ Verizon's code and programs are only used to check facts. Nothing is copied.
   Register values read on stock are known-good values for ours, most useful for the
   SerDes.
 * a_guy's package copies OpenWrt's switch drivers at build time and changes them with
-  23 patches. We keep these files and numbers unchanged. **Our own fixes are separate
-  patches from number 90** and are offered to a_guy.
-* SPI support in OpenWrt's own `rtl_otto` driver could replace most of the patches.
-  Look at that once LAN works.
+  23 patches. **We use 7 of them, and only until LAN works.** Then the changes move
+  into OpenWrt's `rtl_otto` driver in small PRs, and the patches go away. See 1.22 in
+  the [plan](plan.md).
 
 ## MoCA
 
