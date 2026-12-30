@@ -8,9 +8,9 @@ firmware is back.
 firmware with kernel 4.4 has no kexec. You need root access to the router.
 
 > [!WARNING]
-> For now the WAN jack is the LAN. Connect a computer directly to it. OpenWrt
-> gives out addresses there and has no root password, so do not connect it to
-> your ISP or your home network.
+> Connect a computer to LAN1, LAN2 or the 10G LAN jack. OpenWrt gives out
+> addresses there and has no root password, so do not connect these jacks to
+> your home network.
 
 ## Steps
 
@@ -33,7 +33,7 @@ firmware with kernel 4.4 has no kexec. You need root access to the router.
    sh /tmp/k/start.sh --now    # starts it
    ```
 
-4. After about a minute, connect to the new system through the WAN jack:
+4. After about a minute, connect to the new system through a LAN jack:
    `ssh root@192.168.1.1`
 
    OpenWrt makes new SSH keys at every start from RAM, so `ssh` warns that the
@@ -63,6 +63,9 @@ Installed packages are not kept.
   firmware 3.6.0.2 has it but does not use it. Nothing is formatted.
 - Use the option at every start. Without it, OpenWrt starts with default
   settings and leaves the kept ones alone.
+- Settings from a build in which the WAN jack was the LAN keep it that way.
+  Delete them once. Until then, do not connect the WAN jack to your ISP or your
+  home network.
 - To delete the kept settings, start without the option, then:
 
   ```sh

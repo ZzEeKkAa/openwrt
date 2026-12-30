@@ -6,8 +6,11 @@ the router, and U-Boot starts it if there is no valid OpenWrt kernel.
 > [!WARNING]
 > Tested on one router. Try the image [from RAM](../kexec/README.md) first. Once
 > the stock firmware runs, OpenWrt no longer starts by itself: see
-> [Back to OpenWrt](#back-to-openwrt). For now the WAN jack is the LAN, so do not connect it to your ISP or
-> your home network.
+> [Back to OpenWrt](#back-to-openwrt).
+>
+> Settings from a build in which the WAN jack was the LAN keep it that way. Then
+> use `sysupgrade -n`, which starts with default settings. Until then, do not
+> connect the WAN jack to your ISP or your home network.
 
 ## What you need
 
