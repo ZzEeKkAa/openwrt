@@ -21,6 +21,185 @@
 			bias-pull-up;
 		};
 	};
+
+	spi_pins: spi-state {
+		pins = "gpio5", "gpio6", "gpio7", "gpio8";
+		function = "blsp4_spi0";
+		drive-strength = <8>;
+		bias-disable;
+	};
+};
+
+/*
+ * RTL9303 switch behind the LAN jacks, on port 5 of the SoC. The drivers of the
+ * realtek target run it over SPI (kmod-rtl930x-spi).
+ */
+&blsp1_spi5 {
+	status = "okay";
+
+	pinctrl-0 = <&spi_pins>;
+	pinctrl-names = "default";
+
+	spi@0 {
+		compatible = "realtek,rtl9301-spi";
+		reg = <0>;
+		spi-max-frequency = <12000000>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		rtl9303: switch@0 {
+			compatible = "realtek,rtl9301-switch", "realtek,otto-switch", "syscon";
+			reg = <0>;
+			/* The switch in the SoC is tree 0 */
+			dsa,member = <1 0>;
+
+			/*
+			 * phylink owns the links of the user ports, so the
+			 * switch must not poll their PHYs.
+			 */
+			ethernet-ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@8 {
+					reg = <8>;
+					label = "lan10g";
+					phy-handle = <&aqr_lan10g>;
+					phy-mode = "usxgmii";
+					pcs-handle = <&serdes3 0>;
+					realtek,no-hw-polling;
+				};
+
+				/*
+				 * lan1 and lan2 change to 2500base-x when the PHY
+				 * reports it. Not in-band: that would make this PHY
+				 * advertise only 2.5G on the cable.
+				 */
+				port@20 {
+					reg = <20>;
+					label = "lan1";
+					phy-handle = <&rtl8221b_lan1>;
+					phy-mode = "sgmii";
+					pcs-handle = <&serdes5 0>;
+					realtek,no-hw-polling;
+				};
+
+				port@24 {
+					reg = <24>;
+					label = "lan2";
+					phy-handle = <&rtl8221b_lan2>;
+					phy-mode = "sgmii";
+					pcs-handle = <&serdes6 0>;
+					realtek,no-hw-polling;
+				};
+
+				port@27 {
+					reg = <27>;
+					ethernet = <&lan>;
+					phy-mode = "10gbase-r";
+					pcs-handle = <&serdes9 0>;
+					/* The SoC can parse VLAN tags, but not the switch's own */
+					dsa-tag-protocol = "rtl_otto-8021q";
+
+					fixed-link {
+						speed = <10000>;
+						full-duplex;
+					};
+				};
+			};
+
+			mdio-controller {
+				compatible = "realtek,rtl9301-mdio", "realtek,otto-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				mdio-bus@0 {
+					reg = <0>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					rtl8221b_lan1: ethernet-phy@7 {
+						reg = <7>;
+					};
+				};
+
+				mdio-bus@1 {
+					reg = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					rtl8221b_lan2: ethernet-phy@3 {
+						reg = <3>;
+					};
+				};
+
+				mdio-bus@2 {
+					reg = <2>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					aqr_lan10g: ethernet-phy@0 {
+						compatible = "ethernet-phy-ieee802.3-c45";
+						reg = <0>;
+						/*
+						 * This PHY starts with EEE on, but receives
+						 * nothing with it until its driver sets up
+						 * EEE on the side of the switch.
+						 */
+						eee-broken-1000t;
+						eee-broken-2-5gt;
+						eee-broken-5gt;
+						eee-broken-10gt;
+					};
+				};
+			};
+
+			table {
+				compatible = "realtek,otto-table";
+			};
+
+			serdes_mdio: mdio-serdes {
+				compatible = "realtek,rtl9301-serdes-mdio",
+					     "realtek,otto-serdes-mdio";
+			};
+
+			/*
+			 * The receiver calibration only works on lane 3. On the
+			 * others it fails and stops reception.
+			 */
+			pcs {
+				compatible = "realtek,rtl9301-pcs", "realtek,otto-pcs";
+				mdio-parent-bus = <&serdes_mdio>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				serdes3: serdes@3 {
+					reg = <3>;
+					#pcs-cells = <1>;
+				};
+
+				serdes5: serdes@5 {
+					reg = <5>;
+					#pcs-cells = <1>;
+					realtek,skip-rx-calibration;
+				};
+
+				serdes6: serdes@6 {
+					reg = <6>;
+					#pcs-cells = <1>;
+					realtek,skip-rx-calibration;
+				};
+
+				serdes9: serdes@9 {
+					reg = <9>;
+					#pcs-cells = <1>;
+					realtek,skip-rx-calibration;
+					/* Page, register, mask, value: 10G fiber, or no data passes */
+					realtek,sds-regs-override = <0x02 0x00 0x2040 0x2000>;
+				};
+			};
+		};
+	};
 };
 
 &mdio {
@@ -43,6 +222,10 @@
 	status = "okay";
 };
 
+&uniphy1 {
+	status = "okay";
+};
+
 &uniphy2 {
 	status = "okay";
 };
@@ -62,6 +245,19 @@
 
 			fixed-link {
 				speed = <1000>;
+				full-duplex;
+			};
+		};
+
+		/* Fixed link to the RTL9303, which has the LAN jacks */
+		lan: port@5 {
+			reg = <5>;
+			label = "lan";
+			phy-mode = "10gbase-r";
+			pcs-handle = <&uniphy1 0>;
+
+			fixed-link {
+				speed = <10000>;
 				full-duplex;
 			};
 		};
